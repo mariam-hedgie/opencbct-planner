@@ -1,114 +1,188 @@
+<div align="center">
+
+<img src="docs/mascot/favicon-source.png" width="96" alt="OpenCBCT Planner tooth mascot">
+
 # OpenCBCT Planner
 
-Created by **[Mariam Husain](https://github.com/mariam-hedgie)**.
+**A free, open-source dental implant planner that runs in your browser. Your scans never leave your computer.**
 
-A free, open-source DICOM viewer and dental implant planner. It's **one file** (`index.html`) that runs in any modern browser and works offline. Your scans never leave the computer.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/demo-live-brightgreen.svg)](https://mariam-hedgie.github.io/opencbct-planner/)
+![Offline](https://img.shields.io/badge/works-offline-informational.svg)
+![No network](https://img.shields.io/badge/network-none-informational.svg)
+![Single file](https://img.shields.io/badge/install-none-informational.svg)
 
-> **Not a medical device.** It's a planning and education aid. Verify every plan against the scan, and in cleared software, before surgery or surgical-guide fabrication.
+[**Try it now**](https://mariam-hedgie.github.io/opencbct-planner/) · [Quick start](#quick-start) · [Features](#features) · [How to plan](#how-to-plan-an-implant) · [Report a bug](https://github.com/mariam-hedgie/opencbct-planner/issues)
 
-**Use it online:** https://mariam-hedgie.github.io/opencbct-planner/ (opens with a sample plan on a real, public scan; open your own scan to replace it)
-The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer.
-**Or offline:** download [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As) and double-click it. No install needed.
+<img src="docs/img/overview.png" alt="OpenCBCT Planner showing a real public CBCT with a planned implant, the nerve canal and bone measurements">
 
-![OpenCBCT Planner: panoramic, axial, cross-section and sagittal views of a real public CBCT with one planned Osstem implant and the left nerve canal traced](docs/img/overview.png)
-<sub>The built-in sample plan on a real, public scan ([Feng et al. 2026, case M01](#sample-scan), CC BY 4.0, downsampled): curved panoramic on top; axial with the arch curve, cross-section across the jaw, and sagittal below. The implant is blue, with a green safety envelope; the nerve is yellow.</sub>
+<sub>The built-in sample plan: a real, public CBCT with implant #36 planned beside the traced nerve canal (yellow).</sub>
 
-<img src="docs/img/implant-panel.png" width="300" align="right" alt="Implant panel: Osstem system, diameter and length, tilt and depth controls, live nerve and neighbor clearance, free exports">
+</div>
 
-**What you can do**
-- Open CBCT DICOM from a folder, files or a ZIP, all on your own computer
-- Draw the arch to get a **panoramic** and **cross-sections** perpendicular to the jaw
-- Trace the **nerve canal**
-- Place **Osstem** implants (or any size) and drag them to angle them
-- See live **nerve clearance** and **implant spacing**, with OK / CHECK / CONFLICT badges
-- **Automatic bone check** for each implant: bone height to the nerve or border, ridge width at 1/3/5 mm, buccal/lingual wall thickness, with warnings
-- **Measuring tools**: distance (ruler), angle, curved length, density (grey value), area, notes; serial cross-sections (3 or 5 at a time) and an implant-centred view that rotates around the implant
-- **Osstem / Hiossen library** from the 2025-26 catalogs (TS III, TS IV, SS III, MS, ET III, ET IV) with a warning for sizes that aren't sold, plus implant lock and "parallel to" another implant
-- **Virtual crown** and "aim implant at crown" for prosthetic-driven planning
-- **3D view** of the jaw with implants, nerves, crowns and sleeves
-- **Intraoral scan** (STL/PLY) import with point-pair alignment refined automatically on the tooth surfaces (ICP), shown in 3D and as an outline on the slices
-- **Guide sleeves** exported as STL, in CBCT coordinates and in the intraoral scan's own coordinates, ready for guide-design software
-- **DS Core cross-check** worksheet in the report to compare each value with the clinic's software
-- Export for free: **PDF report**, **JSON** plan, **CSV**, **STL** (lines up with the scan in 3D Slicer or Blender), PNG
+> [!WARNING]
+> **Not a medical device.** OpenCBCT Planner is a planning and education aid. Check every plan against the scan, and in cleared software, before surgery or making a surgical guide.
 
-<br clear="right">
+## Contents
 
-## Run it locally (with sample data)
+- [Why OpenCBCT Planner](#why-opencbct-planner)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [How to plan an implant](#how-to-plan-an-implant)
+- [Exports](#exports)
+- [Supported scans](#supported-scans)
+- [Privacy](#privacy)
+- [Validation](#validation)
+- [Development](#development)
+- [Roadmap](#roadmap)
+- [License and citation](#license-and-citation)
+- [Acknowledgements](#acknowledgements)
 
-**1. Get the code**
+## Why OpenCBCT Planner
+
+Many clinic viewers can show a CBCT, but they don't export the plan, and full planning suites are expensive. OpenCBCT Planner gives a dentist the core planning workflow for free:
+
+- **Nothing to install.** It's one HTML file. Open the website, or double-click the file offline.
+- **Private by design.** The page is blocked from making any network connection, so a scan you open stays on your computer.
+- **Open formats out.** PDF report, JSON plan, CSV, and STL models that line up with the scan in other software.
+
+## Quick start
+
+**Online:** open **https://mariam-hedgie.github.io/opencbct-planner/**. It starts with a sample plan on a real public scan. Click **Open folder…** to load your own scan instead.
+
+**Offline:**
 ```bash
 git clone https://github.com/mariam-hedgie/opencbct-planner.git
 cd opencbct-planner
+open index.html        # or double-click it
 ```
+Or download just [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As). On its own it shows a synthetic sample jaw; the real sample scan needs the `demo/` folder next to it.
 
-**2. Open it.** Double-click `index.html`. Nothing to install, and it works offline.
+> [!TIP]
+> In the sample plan's cross-section view, drag implant #36 toward the yellow nerve. Within 2 mm the badge turns orange (**CHECK**); if they overlap it turns red (**CONFLICT**).
 
-**3. Pick some sample data**
+<details>
+<summary><b>More sample data</b></summary>
 
 | Option | What you get | How |
 |---|---|---|
-| **A. Sample plan** (fastest) | A real, public CBCT (missing lower-left molar) with the arch, the left nerve canal and one implant already planned. It ships in `demo/` (7 MB); see [Sample scan](#sample-scan) | Click **Sample plan**, or open `index.html#demo` |
-| **B. Synthetic DICOM scan** | A real DICOM series (90 slices) with known bone and nerve positions | `node tools/make-test-dicom.mjs sample-dicom`, then **Open folder…** → `sample-dicom` |
-| **C. A real dental CBCT** | An anonymized patient scan plus expert missing-tooth markings (public dataset, CC BY 4.0) | `node tools/fetch-sample-case.mjs M01`: about 80 MB, takes about a minute. Then **Open folder…** → `sample-cbct-M01`. Use `K01` for KaVo (~180 MB) or `N01` for NewTom (~360 MB). |
+| **Sample plan** | A real public CBCT (missing lower-left molar) with the arch, nerve and one implant planned | Opens automatically, or click **Sample plan** |
+| **Synthetic DICOM** | A 90-slice DICOM series with known bone and nerve positions | `node tools/make-test-dicom.mjs sample-dicom`, then **Open folder…** |
+| **Full real scans** | Anonymized scans from KaVo, NewTom and Meyer scanners (CC BY 4.0) | `node tools/fetch-sample-case.mjs M01` (~80 MB). Also `K01` (~180 MB) and `N01` (~360 MB) |
 
-Options B and C need [Node.js](https://nodejs.org) 18 or newer. If you downloaded only `index.html`, **Sample plan** falls back to a synthetic jaw; the real scan needs the `demo/` folder next to it. You can also serve the folder:
-```bash
-python3 -m http.server 8000
-```
-Then visit http://localhost:8000/#demo
+The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address to start with a blank page.
+</details>
 
-**Try this:** in the sample plan's cross-section view, drag the body of implant #36 down toward the yellow nerve. Within 2 mm the badge turns orange (CHECK), and when they overlap it turns red (CONFLICT). Drag the cyan or pink handles to change its angle instead.
+## Features
 
-## Use it
-1. Open the site above, or double-click your downloaded `index.html`. Click **Sample plan** to see a finished example. Chrome or Edge is recommended; Safari works too.
-2. **Open folder…** and pick the CBCT export folder. You can also drag in the folder, the files, or a ZIP.
-3. **Draw arch**: click 5–8 points along the middle of the jaw on the *axial* view, from one side to the other. Press Enter when done.
-4. **Trace nerve**: click along the canal on the *panoramic* and *cross-section* views.
-5. **Place implant**: click where the implant's platform should go (the cross-section view is best). Drag the cyan (head) or pink (apex) handles to angle it, or use the tilt and depth buttons. Pick the Osstem system, diameter and length.
-6. Watch the badges: **OK**, **CHECK** (closer than the safety margin to the nerve, or less than 3 mm to the next implant) or **CONFLICT**. The implant panel also shows the automatic bone values and warns about a thin buccal wall, a ridge too narrow for the diameter, or an implant longer than the bone.
-   - Measure with the **Distance, Angle, Curve, Density, Area, Note** buttons (keys R, G, P, D, O, T). Measurements are listed under the buttons; click "show" to jump back to one.
-   - **Virtual crown**: in the implant panel click *Add virtual crown*, drag it into place, then *Aim implant at crown*.
-   - **3D**: choose *3D* in the lower-right view. Drag to rotate, Shift-drag to pan, scroll to zoom.
-   - **Intraoral scan**: *Import intraoral scan*, then *Align (pick points)*: click a spot on the pink scan, then the same spot on the CBCT, 3 or more times (cusp tips work well), and *Finish*. The fit is refined automatically and its error (RMS) is shown.
-7. **Export**:
-   - Report/PDF (print → Save as PDF)
-   - `.json`, the full plan, which can be loaded back in
-   - `.csv`
-   - Guide sleeves `.stl` (under *Guide sleeves*: set the sleeve size and offset of your guided kit first). The surgical guide itself is designed in guide software (for example Blue Sky Plan, exocad, or the free BDENTAL add-on for Blender) on the intraoral scan, using these sleeves.
-   - `.stl` of the implants and nerves in DICOM patient coordinates (LPS mm), which line up with the scan in 3D Slicer or Blender
-   - PNG images
+<img src="docs/img/implant-panel.png" width="280" align="right" alt="Implant panel with Osstem sizes, tilt controls, nerve clearance and automatic bone measurements">
 
-The plan autosaves in the browser for each scan; the note under the tooth mascot shows when it last saved. <kbd>Ctrl/⌘</kbd>+<kbd>S</kbd> saves right away.
+| | |
+|---|---|
+| **Viewing** | Panoramic along the arch, cross-sections (1, 3 or 5 at once), axial, coronal, sagittal, an implant-centred view, and **3D** |
+| **Planning** | Trace the nerve canal; place, tilt and lock implants; set one parallel to another; virtual crowns with "aim implant at crown" |
+| **Safety checks** | Live nerve clearance and implant spacing with **OK / CHECK / CONFLICT** badges |
+| **Bone check** | Automatic bone height, ridge width at 1/3/5 mm and buccal/lingual wall thickness, with warnings |
+| **Measuring** | Distance, angle, curved length, density, area and notes |
+| **Implant library** | Osstem TS III, TS IV, SS III, MS and Hiossen ET III / ET IV sizes from the 2025-26 catalogs, with a warning for sizes that aren't sold; any other brand by size |
+| **Intraoral scans** | Import STL/PLY, align with 3+ matching points, refined automatically on the tooth surfaces |
+| **Surgical guides** | Export guide sleeves as STL for guide-design software |
+| **Cross-check** | Report worksheet to compare each value with DS Core or other clinic software |
+| **Saving** | Autosaves in the browser; optional live save to a folder (Chrome/Edge) |
 
-**Save to folder** (Chrome / Edge): pick a folder once and the plan's `.json` file there is kept up to date as you work. After reopening the page, click **Reconnect folder** to allow it again. Safari and Firefox can't keep a folder in sync, so the button there downloads the plan file instead. The patient name goes into this file only if "Include patient name/ID in exports" is ticked.
+<br clear="right">
 
-### If the scan won't open
-Compressed DICOM is supported: JPEG 2000 (including HTJ2K), JPEG-LS, JPEG Lossless, RLE, and 8-bit JPEG. The decoders are bundled inside `index.html`, so nothing is downloaded. Every lossless format is tested pixel-for-pixel against GDCM. Lossy files open with a warning. 12-bit lossy JPEG is not supported, and neither is color.
+## How to plan an implant
 
-## Develop / test
-```bash
-node tools/make-test-dicom.mjs test-dicom/explicit            # synthetic DICOM series (no patient data)
-node tools/make-test-dicom.mjs test-dicom/implicit implicit
-node tools/test-parser.mjs test-dicom/explicit                # parser + volume test against known geometry
-```
-The page opens with the **sample plan** on a real public scan (case M01). Add `#empty` to the address to start blank. If the `demo/` folder is missing (for example when only `index.html` was downloaded), the sample falls back to a synthetic mandible.
+1. **Open the scan.** Click **Open folder…** and pick the CBCT export folder, or drag in a folder, files or a ZIP.
+2. **Draw the arch.** On the *axial* view, click 5–8 points along the middle of the jaw from one side to the other, then press <kbd>Enter</kbd>.
+3. **Trace the nerve.** Click along the canal on the *panoramic* and *cross-section* views.
+4. **Place the implant.** Click where its top should go (the cross-section view works best). Drag the cyan (top) or pink (tip) handle to angle it, and pick the system, diameter and length.
+5. **Check it.** Watch the badge and the automatic bone values. The panel warns about a thin buccal wall, a narrow ridge, or an implant longer than the bone.
+6. **Export** the report and files ([below](#exports)).
 
-## Sample scan
-The sample plan (`#demo`, **Sample plan** button) opens case **M01** from a public dataset:
+<details>
+<summary><b>Measuring, crowns, 3D and intraoral scans</b></summary>
 
-> Feng L., Li Z., Gu Q., Wang Y., Yu X. *Adults' dental cone beam computed tomography images dataset for detecting and classifying missing teeth.* Science Data Bank, 2026. [doi:10.57760/sciencedb.26465](https://doi.org/10.57760/sciencedb.26465). Described in *Scientific Data* 13, 828 (2026). Licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Measure:** the **Distance, Angle, Curve, Density, Area** and **Note** buttons (keys <kbd>R</kbd> <kbd>G</kbd> <kbd>P</kbd> <kbd>D</kbd> <kbd>O</kbd> <kbd>T</kbd>). Click **show** next to a measurement to jump back to it.
+- **Virtual crown:** in the implant panel, click **Add virtual crown**, drag it into place, then **Aim implant at crown**.
+- **3D:** choose **3D** in the lower-right view. Drag to rotate, <kbd>Shift</kbd>-drag to pan, scroll to zoom.
+- **Intraoral scan:** click **Import intraoral scan**, then **Align (pick points)**. Click a spot on the pink scan, then the same spot on the CBCT, three or more times (cusp tips work well), and click **Finish**. The fit is refined automatically and its error is shown.
+- **Saving:** the plan autosaves in the browser for each scan; <kbd>Ctrl/⌘</kbd>+<kbd>S</kbd> saves right away. **Save to folder** (Chrome/Edge) keeps a `.json` file up to date in a folder you pick.
+</details>
 
-Changes made for the demo, by `tools/make-demo-scan.mjs`: all DICOM header data removed (only the voxel grid's geometry is kept); cropped from 480×480 to 448×384 pixels per slice; downsampled 2× in every direction by averaging (0.27 × 0.27 × 0.25 mm → 0.53 × 0.53 × 0.50 mm voxels, 224×192×160); values clipped to −1000…3000 and rounded to 8-unit steps; then compressed into `demo/sample-scan-M01.js` (7.1 MB). The demo is therefore coarser than a real scan. The arch, nerve segment and implant in the sample plan were placed by us on this scan for illustration; they are not part of the dataset and are not a clinical plan. The file is loaded with a `<script>` tag, so the page still makes no network connections (`connect-src 'none'`).
+## Exports
+
+| File | Use |
+|---|---|
+| **Report / PDF** | Printable plan with images, measurements and the cross-check worksheet |
+| **Plan (`.json`)** | The full plan; open it again later to keep working |
+| **CSV** | Implant table for spreadsheets |
+| **STL** | Implants and nerves in DICOM patient coordinates (LPS, mm); they line up with the scan in 3D Slicer or Blender |
+| **Guide sleeves (`.stl`)** | Sleeve cylinders on each implant axis. Set your guided kit's sleeve size first. Design the guide itself in guide software such as Blue Sky Plan, exocad or the free BDENTAL add-on for Blender. |
+| **PNG** | Images of each view |
+
+Patient name and ID are left out of exports unless you tick "Include patient name/ID in exports".
+
+## Supported scans
+
+- Uncompressed DICOM (explicit and implicit VR), single-frame series and enhanced multi-frame
+- Compressed DICOM: JPEG 2000 (including HTJ2K), JPEG-LS, JPEG Lossless, RLE and 8-bit JPEG. Lossless formats are tested pixel-for-pixel against GDCM; lossy files open with a warning
+- Not supported: 12-bit lossy JPEG and color images
+
+## Privacy
+
+- The page's security policy blocks every network connection (`connect-src 'none'`), so scans are never uploaded.
+- There is no account, tracking or analytics.
+- Decoders and the sample scan are bundled with the page, so nothing is downloaded at runtime.
 
 ## Validation
-Tested on 37 real dental CBCT scans from 3 scanner brands (KaVo, NewTom, Meyer): 37/37 loaded, and coordinates agree with expert 3D Slicer annotations at 58/58 sites. See [VALIDATION.md](VALIDATION.md) for the method, results and limitations.
+
+Tested on 37 real dental CBCT scans from three scanner brands (KaVo, NewTom, Meyer): all 37 loaded, and coordinates matched expert 3D Slicer annotations at 58 of 58 sites. Compressed formats decode pixel-for-pixel identical to GDCM. The automatic bone measurements were checked on one real site so far. Method, results and limits are in [VALIDATION.md](VALIDATION.md).
+
+## Development
+
+There is no build step: everything lives in `index.html`.
+
+```bash
+node tools/make-test-dicom.mjs test-dicom/explicit     # synthetic DICOM series (no patient data)
+node tools/test-parser.mjs test-dicom/explicit         # parser and geometry test
+python3 -m http.server 8000                            # then open http://localhost:8000
+```
+
+<details>
+<summary><b>Project layout</b></summary>
+
+| Path | What it is |
+|---|---|
+| `index.html` | The whole app |
+| `demo/` | The real sample scan (7 MB), rebuilt by `tools/make-demo-scan.mjs` |
+| `tools/` | Test-data generators, tests, codec bundler (`vendor-codecs.mjs`) |
+| `vendor/licenses/` | Licenses of the bundled decoders |
+| `docs/` | Screenshots and the mascot |
+| `AUDIT.md`, `VALIDATION.md` | Design review and test results |
+</details>
+
+Bug reports and pull requests are welcome in [Issues](https://github.com/mariam-hedgie/opencbct-planner/issues).
 
 ## Roadmap
-See `AUDIT.md`:
-- Done: 3D view, intraoral-scan import and alignment, guide sleeves, bone metrics, measurement tools
-- Next: desktop installers, full guide-shell design, AI-assisted nerve and arch detection
 
-## License and citing
-© 2026 Mariam Husain. Released under the [MIT License](LICENSE): you may use, change and share it, including commercially, as long as you keep the copyright notice and license text. If you use it in research, teaching or another project, please credit "OpenCBCT Planner by Mariam Husain" and link to this repository. GitHub's **Cite this repository** button (from [`CITATION.cff`](CITATION.cff)) gives a ready-made citation.
+- [x] Compressed DICOM, measuring tools, bone check
+- [x] 3D view, intraoral-scan alignment, guide sleeves
+- [ ] Desktop installers
+- [ ] Full surgical-guide design
+- [ ] AI-assisted arch and nerve detection
 
-Bundled third-party code keeps its own licenses (see [`CREDITS.md`](CREDITS.md) and `vendor/licenses/`). The demo scan is CC BY 4.0 (Feng et al. 2026).
+## License and citation
+
+© 2026 Mariam Husain. Released under the [MIT License](LICENSE): you may use, change and share it, including commercially, as long as you keep the copyright notice and license text.
+
+If you use it in research, teaching or another project, please credit **"OpenCBCT Planner by Mariam Husain"** and link to this repository. GitHub's **Cite this repository** button (from [`CITATION.cff`](CITATION.cff)) gives a ready-made citation.
+
+## Acknowledgements
+
+- **Sample scan:** case M01 from Feng L., Li Z., Gu Q., Wang Y., Yu X., *Adults' dental cone beam computed tomography images dataset for detecting and classifying missing teeth*, Science Data Bank 2026, [doi:10.57760/sciencedb.26465](https://doi.org/10.57760/sciencedb.26465) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). For the demo it was stripped of all header data, cropped, downsampled 2× and rounded, so it is coarser than the original. The plan drawn on it is ours, not part of the dataset.
+- **Decoders:** OpenJPEG (BSD-2-Clause) and CharLS (BSD-3-Clause), via Cornerstone's WebAssembly builds (MIT).
+- **Implant sizes:** Osstem Europe 2025-26 and Hiossen 2026 catalogs. Osstem and Hiossen are trademarks of their owners; this project is not affiliated with them or with Dentsply Sirona.
+
+Full credits are in [CREDITS.md](CREDITS.md).
