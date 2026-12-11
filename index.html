@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Privacy: this page may not make ANY network connection (connect-src 'none'). Scans never leave the computer.
      The one exception is a cookieless visit counter image, sent only from the official github.io site (see FEEDBACK block). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob: https://opencbct.goatcounter.com; connect-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob: https://mariam-hedgie.goatcounter.com; connect-src 'none'; form-action 'none'">
 <title>OpenCBCT Planner</title>
 <!-- favicon:start -->
 <link rel="icon" type="image/png" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAChVBMVEUNEkMGEEMAACsYI1sNFjwAABoGDTMuRGsHGk86RmoNJmB3i6za5+9ld5QNKlwIPH8IR44FR5oGP4wmO2eltMfL5PQyU4oDUaAFetMAAAAAAC0fJk5QVndocpBYaog6TXMPGkUTG0YpMFUjK04MGEcAAC4CBzhOVHGvs8Hx9fm90OBldZGPkqS2uMTAx9GJnbc6THIFDTxQVHPQ8P7y+//////q6u2nrLiNkqKoqbXk5Of////x/P89UXcAACPg9f7J6vv3+/7+/f7+//73+Pnc7veBoLsYIkft9vzc8vz5/v/x8fHf3+DU1NbIx8menaJ2dH9bWWZMTF0PEi4EBST1/P/t8PK6urx/fYdQTWE3NEsrJz8nJDkkIjciHjorJUomIUQiHD4kLEgDCTHAxtFzdIImIz8yLFEwKVEpI0ckHkEuLECSlZ42M00tJ00oI0YiHD1SZoUAACCLjZ7NztV7fpEmJEguKE0oIkUfGjpfXWn4+PmKiZQlIT0dGDUuJj9RZ4gAAAv29vi+yNQuLkomID4gGzo8OUyqqrClpa6trbS1tbqUkZjJvsYwQWkAAADt8vZyg5ujobK2qrWlpa3c3N77+vvPztLp6ez//v3HztoGE0KwwdIWOnNGcqGXqcLL0Nvl5urDyNGsuMrNz9qyvMtmh6YeWZIEK3MEEEnBz9xXbJBMZIxPfakeW5QbWpUrUoUiUocQZrIZPHkXUoowZ5ppjbEvSYADUaYERY40QWYIIl58kbHg5+xtfpkNMmYAOYAERI0ESJwCPo0qRHKqtMTT6vg1VowDUaAFfdbn6O2Bor/J092vzOC9w881PFMbGjE6QlWJmKm5zN9DYY7///8HN4FjRIHzAAAAynRSTlMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABRuweHetWVLc3pNECuy+f7+9/L7/fK0K839/f79/f7+/f3+wBr+/f3+/f39/nL9/f39/f39/f39/b8Q/f39/f39/f39/f39/dMb/f39/f39/f39/f39/dkg/f39/f39/f3+/f39/c0V/f79/f39/v7+/f39nwP+/v39/f7+/f7+/nj+/v7+/v7+/v7+/v7VS/X19PX09PX19fX19PX19t5AQEBAQEBAQEBAQEBAQEBBhWe3JQAAAQRJREFUGNNjYJCSlpGVk1dQVFJWUWVkYmZQU9c4pal1WltHV0/fwJCFlcHojLGJqZm5haWVtc1ZWzs2hnP2Do6mpqZOptbOLq5u7uwMHp5ezt4+vr5+/gGBQeeDQxhCw8IjIqOiY2Lj4hMSLyQlM6SkpqVnZGZl5+Tm5RdcLCxiKC4pLSuvqKyqrqmtq7/U0MjQZNrc0trW3tHZ1d3Te7mvn8F0wsRJk6dMnTZ9hunMWVdmczBcnTN33vwFCxctXrJ02fJrK1YyrFq9Zu269Rs2btq8Zeu27Tt2MuzavWfvvv0HDh46fOToseMnTjJwcnHz8PLxCwgKCYuIiolLMEiiAQwBABlRXyMDJXuGAAAAAElFTkSuQmCC">
@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
   let ref = ''; try { ref = document.referrer ? new URL(document.referrer).origin : ''; } catch (e) { }
   const q = 'p=' + encodeURIComponent('/opencbct-planner/') + '&t=' + encodeURIComponent('OpenCBCT Planner') + '&r=' + encodeURIComponent(ref) + '&s=' + screen.width + '&rnd=' + Math.random().toString(36).slice(2);
-  const img = new Image(); img.referrerPolicy = 'no-referrer'; img.src = 'https://opencbct.goatcounter.com/count?' + q;
+  const img = new Image(); img.referrerPolicy = 'no-referrer'; img.src = 'https://mariam-hedgie.goatcounter.com/count?' + q;
 })();
 })();
 </script>
