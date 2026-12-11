@@ -1,5 +1,7 @@
 # Credits & acknowledgements
 
+**OpenCBCT Planner was created by Mariam Husain** (https://github.com/mariam-hedgie), © 2026, MIT License.
+
 The ideas behind OpenCBCT Planner come from many projects. **No source code was copied from any of them.** All code here is original and MIT-licensed.
 
 - **DICOM standard (NEMA PS3.5 / PS3.3):** the file format and data-element encoding our parser follows.

@@ -1,5 +1,7 @@
 # OpenCBCT Planner
 
+Created by **[Mariam Husain](https://github.com/mariam-hedgie)**.
+
 A free, open-source DICOM viewer and dental implant planner. It's **one file** (`index.html`) that runs in any modern browser and works offline. Your scans never leave the computer.
 
 > **Not a medical device.** It's a planning and education aid. Verify every plan against the scan, and in cleared software, before surgery or surgical-guide fabrication.
@@ -106,4 +108,7 @@ See `AUDIT.md`:
 - Done: 3D view, intraoral-scan import and alignment, guide sleeves, bone metrics, measurement tools
 - Next: desktop installers, full guide-shell design, AI-assisted nerve and arch detection
 
-License: MIT · Credits: `CREDITS.md`
+## License and citing
+© 2026 Mariam Husain. Released under the [MIT License](LICENSE): you may use, change and share it, including commercially, as long as you keep the copyright notice and license text. If you use it in research, teaching or another project, please credit "OpenCBCT Planner by Mariam Husain" and link to this repository. GitHub's **Cite this repository** button (from [`CITATION.cff`](CITATION.cff)) gives a ready-made citation.
+
+Bundled third-party code keeps its own licenses (see [`CREDITS.md`](CREDITS.md) and `vendor/licenses/`). The demo scan is CC BY 4.0 (Feng et al. 2026).

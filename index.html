@@ -76,7 +76,7 @@ kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-s
 <div id="app">
 <aside id="side">
   <h1>OpenCBCT Planner</h1>
-  <div class="sub">Open-source DICOM viewer &amp; implant planner · runs 100% on this computer</div>
+  <div class="sub">Open-source DICOM viewer &amp; implant planner · runs 100% on this computer · by <a href="https://github.com/mariam-hedgie/opencbct-planner" target="_blank" rel="noopener" style="color:inherit">Mariam Husain</a> · MIT</div>
   <div class="disclaimer"><b>Not a medical device.</b> Planning &amp; education aid only. Verify every plan against the scan and in cleared software before surgery or guide fabrication.</div>
   <div id="mascot" role="status" aria-live="polite"><img id="mascotImg" alt="" width="68" height="60"><div class="mbox"><div id="mascotMsg"></div><div id="saveState"></div></div></div>
 
@@ -224,7 +224,8 @@ kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-s
 <script>
 'use strict';
 /* =====================================================================
-   OpenCBCT Planner — single-file, offline, MIT license.
+   OpenCBCT Planner — single-file, offline. © 2026 Mariam Husain, MIT License.
+   https://github.com/mariam-hedgie/opencbct-planner
    Coordinate system used internally: "volume mm":
      x = column index * colSpacing, y = row index * rowSpacing, z = sorted slice index * sliceSpacing
    Exports also give DICOM patient coordinates (LPS, mm).
@@ -1962,7 +1963,7 @@ const r3 = p => p.map(x => +x.toFixed(3));
 function buildPlan(forExport) {
   const v = S.vol, incl = $('#inclName').checked || !forExport;
   return {
-    app: 'OpenCBCT Planner', format: 'ocp-plan', version: 1, saved: new Date().toISOString(),
+    app: 'OpenCBCT Planner', author: 'Mariam Husain', source: 'https://github.com/mariam-hedgie/opencbct-planner', format: 'ocp-plan', version: 1, saved: new Date().toISOString(),
     disclaimer: 'Planning aid only. Not a medical device. Verify before clinical use.',
     study: { studyUID: v.meta.study, seriesUID: v.meta.series, patient: incl ? v.meta.patient : undefined, patientId: incl ? v.meta.patientId : undefined, date: v.meta.date,
       dims: [v.nx, v.ny, v.nz], spacing: [v.sx, v.sy, v.sz], originLPS: v.origin, rowDir: v.rowDir, colDir: v.colDir, sliceDir: v.normal },
@@ -2100,7 +2101,8 @@ $('#btnReport').onclick = needVol(() => {
   ${S.notes ? `<h2>Notes</h2><p>${escapeHtml(S.notes).replace(/\n/g, '<br>')}</p>` : ''}
   <h2>Overview</h2>${imgs.pano ? `<img src="${imgs.pano}">` : ''}<div class="grid">${['axial', 'cross', 'side'].map(k => imgs[k] ? `<img src="${imgs[k]}">` : '').join('')}</div>
   ${per.length ? '<h2>Per implant</h2>' + per.map((p, i) => `<div><b>${escapeHtml(plan.implants[i].tooth ? '#' + plan.implants[i].tooth : 'Implant ' + plan.implants[i].id)}</b> — ${escapeHtml(plan.implants[i].system)} Ø${plan.implants[i].diameterMm} × ${plan.implants[i].lengthMm} mm</div><div class="pi"><img src="${p.cross}"><img src="${p.pano}"></div>`).join('') : ''}
-  <p style="color:#666">Coordinates: DICOM patient system (LPS, mm). Study UID ${escapeHtml(m.study || '')}.</p></body></html>`;
+  <p style="color:#666">Coordinates: DICOM patient system (LPS, mm). Study UID ${escapeHtml(m.study || '')}.</p>
+  <p style="color:#666">Made with OpenCBCT Planner by Mariam Husain (MIT License) · github.com/mariam-hedgie/opencbct-planner. Not a medical device.</p></body></html>`;
   celebrate('Report');
   const w = window.open('', '_blank'); if (!w) { download(baseName() + '_report.html', html, 'text/html'); return; }
   w.document.open(); w.document.write(html); w.document.close();

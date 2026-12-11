@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use OpenCBCT Planner, please cite it as below."
+title: "OpenCBCT Planner: an open-source, offline DICOM viewer and dental implant planner"
+type: software
+authors:
+  - family-names: Husain
+    given-names: Mariam
+license: MIT
+repository-code: "https://github.com/mariam-hedgie/opencbct-planner"
+url: "https://mariam-hedgie.github.io/opencbct-planner/"
+date-released: 2026-12-11
+keywords: [CBCT, DICOM, dental implants, implant planning, open source]
