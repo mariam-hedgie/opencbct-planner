@@ -2,7 +2,7 @@
 // so the app stays one offline file. Re-run after changing anything in docs/mascot/.
 // Usage: node tools/embed-mascot.mjs
 // Sources: docs/mascot/embed/<state>.webp (cut from docs/mascot/sticker-sheet.webp),
-//          docs/mascot/favicon-32.png, docs/mascot/apple-touch-icon.png
+//          docs/mascot/favicon-{16,32,48}.png (from favicon-source.png), docs/mascot/apple-touch-icon.png
 import fs from 'node:fs';
 const root = new URL('../', import.meta.url);
 const file = new URL('index.html', root);
@@ -13,8 +13,8 @@ const put = (name, body) => {
   if (!re.test(html)) throw new Error(`marker ${name} missing in index.html`);
   html = html.replace(re, `$1\n${body}\n$2`);
 };
-put('favicon', `<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,${b64('docs/mascot/favicon-32.png')}">\n` +
-  `<link rel="apple-touch-icon" href="data:image/png;base64,${b64('docs/mascot/apple-touch-icon.png')}">`);
+put('favicon', [16, 32, 48].map(s => `<link rel="icon" type="image/png" sizes="${s}x${s}" href="data:image/png;base64,${b64(`docs/mascot/favicon-${s}.png`)}">`).join('\n') +
+  `\n<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,${b64('docs/mascot/apple-touch-icon.png')}">`);
 const dir = new URL('docs/mascot/embed/', root);
 const imgs = fs.readdirSync(dir).filter(n => n.endsWith('.webp')).sort()
   .map(n => `<img data-k="${n.replace('.webp', '')}" alt="" src="data:image/webp;base64,${b64('docs/mascot/embed/' + n)}">`);
