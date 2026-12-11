@@ -4,8 +4,12 @@ A free, open-source DICOM viewer and dental implant planner. It's **one file** (
 
 > **Not a medical device.** It's a planning and education aid. Verify every plan against the scan, and in cleared software, before surgery or surgical-guide fabrication.
 
+**Use it online:** https://mariam-hedgie.github.io/opencbct-planner/
+The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer.
+**Or offline:** download [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As) and double-click it. No install needed.
+
 ## Use it
-1. Double-click `index.html`. Chrome or Edge is recommended; Safari works too.
+1. Open the site above, or double-click your downloaded `index.html`. Chrome or Edge is recommended; Safari works too.
 2. **Open folder…** and pick the CBCT export folder. You can also drag in the folder, the files, or a ZIP.
 3. **Draw arch**: click 5–8 points along the middle of the jaw on the *axial* view, from one side to the other. Press Enter when done.
 4. **Trace nerve**: click along the canal on the *panoramic* and *cross-section* views.
