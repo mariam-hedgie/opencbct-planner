@@ -47,7 +47,7 @@ python3 -m http.server 8000
 ```
 Then visit http://localhost:8000/#demo
 
-**Try this:** in the sample plan, drag the pink apex handle of implant #44 toward the yellow nerve in the cross-section view. The badge turns orange (CHECK) and then red (CONFLICT).
+**Try this:** in the sample plan's cross-section view, drag the body of implant #44 down toward the yellow nerve. Within 2 mm the badge turns orange (CHECK), and when they overlap it turns red (CONFLICT). Drag the cyan or pink handles to change its angle instead.
 
 ## Use it
 1. Open the site above, or double-click your downloaded `index.html`. Click **Sample plan** to see a finished example. Chrome or Edge is recommended; Safari works too.
