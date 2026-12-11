@@ -1,0 +1,8 @@
+# local dev config
+.claude/
+# generated synthetic test scans (node tools/make-test-dicom.mjs)
+test-dicom/
+# never commit real scans or dataset caches
+*.dcm
+zipindex.json
+.DS_Store

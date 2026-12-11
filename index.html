@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Privacy: this page may not make ANY network connection. Scans never leave the computer. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'; form-action 'none'">
+<title>OpenCBCT Planner</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--line:#2a313c;--text:#e6edf3;--mute:#8b949e;--acc:#4cc2ff;--warn:#ffb020;--bad:#ff5a5a;--ok:#3fd08a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+#app{display:grid;grid-template-columns:310px 1fr;height:100vh}
+#side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:10px 12px 40px}
+#side h1{font-size:16px;margin:2px 0 2px}
+#side .sub{color:var(--mute);font-size:11px;margin-bottom:8px}
+.sec{border-top:1px solid var(--line);padding:9px 0}
+.sec h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px}
+button,select,input{font:inherit;color:var(--text);background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:4px 7px}
+button{cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:#123247;border-color:var(--acc)}
+button.primary{background:#145a85;border-color:#1f7ab3}
+.row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.row label{color:var(--mute)}
+input[type=number]{width:62px}
+input[type=range]{flex:1;min-width:80px}
+.tools button{flex:1 1 30%}
+#info{font-size:11px;color:var(--mute);white-space:pre-line}
+.warnbox{background:#3a2a06;border:1px solid #6b4d0b;color:#ffd58a;padding:6px 8px;border-radius:6px;font-size:11px;margin:6px 0}
+.disclaimer{background:#2b1414;border:1px solid #5c2323;color:#ffb3b3;padding:6px 8px;border-radius:6px;font-size:11px}
+#implList .impl{border:1px solid var(--line);border-radius:7px;padding:6px;margin:5px 0;cursor:pointer}
+#implList .impl.sel{border-color:var(--acc);background:#0f2433}
+.impl .t{font-weight:600}
+.impl .m{font-size:11px;color:var(--mute)}
+.badge{display:inline-block;padding:0 5px;border-radius:4px;font-size:11px;font-weight:600}
+.b-ok{background:#123d2a;color:var(--ok)}.b-warn{background:#3d2f10;color:var(--warn)}.b-bad{background:#3d1414;color:var(--bad)}
+#main{display:grid;grid-template-rows:42% 58%;grid-template-columns:1fr 1fr 1fr;gap:3px;background:#000;min-height:0}
+.vp{position:relative;background:#000;min-height:0;min-width:0;overflow:hidden}
+.vp canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.vp .lbl{position:absolute;left:6px;top:4px;font-size:11px;color:#cde;pointer-events:none;text-shadow:0 0 3px #000}
+.vp .ctl{position:absolute;right:6px;top:4px}
+.vp .ctl select{font-size:11px;padding:1px 4px}
+#vp-pano{grid-column:1/4}
+#drop{position:fixed;inset:0;background:rgba(20,90,133,.35);border:3px dashed var(--acc);display:none;align-items:center;justify-content:center;font-size:22px;z-index:20}
+#progress{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);padding:16px 22px;border-radius:10px;display:none;z-index:30;min-width:300px}
+#progress .bar{height:6px;background:#0d1117;border-radius:3px;margin-top:8px;overflow:hidden}
+#progress .bar div{height:100%;width:0;background:var(--acc)}
+details summary{cursor:pointer;color:var(--mute)}
+textarea{width:100%;height:160px;background:#0d1117;color:var(--text);border:1px solid var(--line);border-radius:6px;font:11px monospace}
+kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-size:10px}
+.small{font-size:11px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="side">
+  <h1>OpenCBCT Planner</h1>
+  <div class="sub">Open-source DICOM viewer &amp; implant planner · runs 100% on this computer</div>
+  <div class="disclaimer"><b>Not a medical device.</b> Planning &amp; education aid only. Verify every plan against the scan and in cleared software before surgery or guide fabrication.</div>
+
+  <div class="sec">
+    <h2>1 · Open scan</h2>
+    <div class="row">
+      <button class="primary" id="btnFolder">Open folder…</button>
+      <button id="btnFiles">Open files / ZIP…</button>
+    </div>
+    <div class="row"><button id="btnDemo">Try demo jaw (no patient data)</button></div>
+    <input type="file" id="inFolder" webkitdirectory multiple hidden>
+    <input type="file" id="inFiles" multiple hidden>
+    <div class="small">Or drag a folder / files / ZIP anywhere onto this window.</div>
+    <div class="row" style="display:none"><label>Series</label><select id="seriesSel" style="flex:1;min-width:0"></select></div>
+    <div id="info"></div>
+    <div id="warns"></div>
+  </div>
+
+  <div class="sec">
+    <h2>2 · Tools</h2>
+    <div class="row tools">
+      <button data-tool="nav" class="on" title="Click: move cursor · drag implant handles (N)">Navigate</button>
+      <button data-tool="arch" title="Click points along the jaw on the AXIAL view (A)">Draw arch</button>
+      <button data-tool="nerve" title="Click along the nerve canal on panoramic / cross-section (V)">Trace nerve</button>
+      <button data-tool="implant" title="Click where the implant platform (top) should be (I)">Place implant</button>
+      <button data-tool="ruler" title="Click two points (R)">Ruler</button>
+    </div>
+    <div class="row">
+      <label>Jaw</label>
+      <select id="jaw"><option value="lower">Lower (mandible)</option><option value="upper">Upper (maxilla)</option></select>
+    </div>
+    <div class="row">
+      <button id="btnArchClear">Clear arch</button>
+      <button id="btnNerveNew">New nerve</button>
+      <button id="btnRulerClear">Clear rulers</button>
+    </div>
+    <div class="row"><label>Nerve radius</label><input type="number" id="nerveR" value="1.25" step="0.25" min="0.25"> mm</div>
+    <div class="row"><label>Safety margin</label><input type="number" id="safety" value="2.0" step="0.5" min="0"> mm</div>
+    <div id="nerveList" class="small"></div>
+  </div>
+
+  <div class="sec">
+    <h2>3 · Display</h2>
+    <div class="row">
+      <select id="wlPreset">
+        <option value="auto">Window: Auto</option>
+        <option value="bone">Bone</option>
+        <option value="wide">Dental wide</option>
+        <option value="soft">Soft tissue</option>
+      </select>
+      <button id="btnInvert">Invert</button>
+      <button id="btnResetView">Reset zoom</button>
+    </div>
+    <div class="row"><label>Pano slab</label><input type="range" id="panoThick" min="0" max="30" step="1" value="12"><span id="panoThickV">12 mm</span></div>
+    <div class="row"><label>Pano shift</label><input type="range" id="panoOff" min="-15" max="15" step="0.5" value="0"><span id="panoOffV">0 mm</span></div>
+    <div class="row"><label>Cross-section width</label><input type="range" id="csW" min="20" max="80" step="5" value="40"><span id="csWV">40 mm</span></div>
+    <div class="small">Wheel: scroll slices · <kbd>Ctrl/⌘</kbd>+wheel: zoom · right-drag: brightness/contrast · <kbd>Shift</kbd>-drag or middle-drag: pan</div>
+  </div>
+
+  <div class="sec">
+    <h2>4 · Implants</h2>
+    <div id="implList" class="small">No implants yet. Draw an arch, then choose <b>Place implant</b>.</div>
+    <div id="implEdit"></div>
+  </div>
+
+  <div class="sec">
+    <h2>5 · Export (free, open formats)</h2>
+    <div class="row">
+      <button class="primary" id="btnReport">Report / PDF</button>
+      <button id="btnJSON">Plan (.json)</button>
+      <button id="btnSTL">STL</button>
+      <button id="btnCSV">CSV</button>
+      <button id="btnPNG">Images</button>
+    </div>
+    <div class="row"><button id="btnLoadPlan">Load plan…</button><input type="file" id="inPlan" accept=".json,application/json" hidden></div>
+    <div class="row"><label><input type="checkbox" id="inclName"> Include patient name/ID in exports</label></div>
+    <textarea id="notes" placeholder="Plan notes (included in report & JSON)…" style="height:60px"></textarea>
+  </div>
+
+  <div class="sec">
+    <details><summary>Implant library (editable)</summary>
+      <div class="small">Dimensions are a convenience list — <b>verify against the current Osstem catalog</b>. Any diameter/length can also be typed per implant. Osstem is a trademark of Osstem Implant Co.; this project is not affiliated.</div>
+      <textarea id="libText"></textarea>
+      <div class="row"><button id="btnLibSave">Apply library</button><button id="btnLibReset">Reset</button></div>
+    </details>
+    <details><summary>About &amp; credits</summary>
+      <div class="small">MIT-licensed. DICOM parsing written from the DICOM standard (PS3.5). Dental workflow (arch → panoramic → cross-section) follows the clinical convention used by Blue Sky Plan, coDiagnostiX and 3D Slicer CMF tools; ideas credited, no code copied. See CREDITS.md. Grey values from CBCT are <b>not</b> Hounsfield units.</div>
+    </details>
+  </div>
+</aside>
+
+<main id="main">
+  <div class="vp" id="vp-pano"><canvas></canvas><div class="lbl"></div></div>
+  <div class="vp" id="vp-axial"><canvas></canvas><div class="lbl"></div></div>
+  <div class="vp" id="vp-cross"><canvas></canvas><div class="lbl"></div></div>
+  <div class="vp" id="vp-side"><canvas></canvas><div class="lbl"></div>
+    <div class="ctl"><select id="sideKind"><option value="coronal">Coronal</option><option value="sagittal">Sagittal</option></select></div></div>
+</main>
+</div>
+<div id="drop">Drop DICOM folder, files or ZIP</div>
+<div id="progress"><div id="progTxt">Loading…</div><div class="bar"><div id="progBar"></div></div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   OpenCBCT Planner — single-file, offline, MIT license.
+   Coordinate system used internally: "volume mm":
+     x = column index * colSpacing, y = row index * rowSpacing, z = sorted slice index * sliceSpacing
+   Exports also give DICOM patient coordinates (LPS, mm).
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const mul = (a, s) => [a[0]*s, a[1]*s, a[2]*s];
+const dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const norm = a => Math.hypot(a[0], a[1], a[2]);
+const unit = a => { const n = norm(a) || 1; return [a[0]/n, a[1]/n, a[2]/n]; };
+const fmt = (v, d=1) => (typeof v !== 'number' || !isFinite(v)) ? '—' : v.toFixed(d);
+
+/* ---------------- Implant library ---------------- */
+const DEFAULT_LIBRARY = [
+  { system: 'Osstem TS III SA', shape: 'tapered', diameters: [3.5, 4.0, 4.5, 5.0, 6.0, 7.0], lengths: [7, 8.5, 10, 11.5, 13, 15], note: 'Submerged, internal hex. VERIFY sizes vs current catalog.' },
+  { system: 'Osstem TS III BA', shape: 'tapered', diameters: [3.5, 4.0, 4.5, 5.0], lengths: [8.5, 10, 11.5, 13], note: 'VERIFY sizes vs current catalog.' },
+  { system: 'Osstem SS III SA', shape: 'tapered', diameters: [4.1, 4.8], lengths: [7, 8.5, 10, 11.5, 13], note: 'Tissue level. VERIFY sizes vs current catalog.' },
+  { system: 'Osstem MS (mini)', shape: 'straight', diameters: [2.0, 2.5, 3.0], lengths: [10, 11.5, 13, 15], note: 'VERIFY sizes vs current catalog.' },
+  { system: 'Custom / other brand', shape: 'tapered', diameters: [3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0], lengths: [6, 7, 8, 8.5, 10, 11.5, 12, 13, 14, 15, 16], note: 'Type any size.' },
+];
+
+/* ---------------- State ---------------- */
+const S = {
+  vol: null, C: [0, 0, 0], ww: 2000, wl: 500, invert: false,
+  arch: { ctrl: [], s: null, ver: 0, z: null },
+  panoOffset: 0, panoThick: 12, csS: 0, csWidth: 40,
+  nerves: [], activeNerve: -1, nerveR: 1.25, safety: 2.0,
+  implants: [], sel: -1, tool: 'nav', rulers: [], rulerStart: null, jaw: 'lower',
+  library: JSON.parse(localStorage.getItem('ocp.library') || 'null') || DEFAULT_LIBRARY,
+  nextId: 1, notes: ''
+};
+
+/* =====================================================================
+   DICOM PARSER (Part 10 files, little endian implicit/explicit, deflate)
+   ===================================================================== */
+const LONG_VR = new Set(['OB','OD','OF','OL','OW','SQ','UC','UR','UT','UN','OV','SV','UV']);
+const SQ_TAGS = new Set([0x52009229, 0x52009230, 0x00209113, 0x00209116, 0x00289110, 0x00289145, 0x00089124, 0x00082112]);
+const T = {
+  TS: 0x00020010, Modality: 0x00080060, StudyDate: 0x00080020, PatientName: 0x00100010, PatientID: 0x00100020,
+  StudyUID: 0x0020000D, SeriesUID: 0x0020000E, SeriesDesc: 0x0008103E, Instance: 0x00200013,
+  IPP: 0x00200032, IOP: 0x00200037, Rows: 0x00280010, Cols: 0x00280011, PixSp: 0x00280030,
+  Bits: 0x00280100, PixRep: 0x00280103, Spp: 0x00280002, Photo: 0x00280004, Frames: 0x00280008,
+  Slope: 0x00281053, Intercept: 0x00281052, WC: 0x00281050, WW: 0x00281051,
+  SliceTh: 0x00180050, SpacingBS: 0x00180088, Pixel: 0x7FE00010,
+  Shared: 0x52009229, PerFrame: 0x52009230, PlanePos: 0x00209113, PlaneOri: 0x00209116, PixMeas: 0x00289110,
+  Manufacturer: 0x00080070, Model: 0x00081090
+};
+const TS_NAMES = {
+  '1.2.840.10008.1.2': 'Implicit VR LE', '1.2.840.10008.1.2.1': 'Explicit VR LE', '1.2.840.10008.1.2.1.99': 'Deflated Explicit VR LE',
+  '1.2.840.10008.1.2.2': 'Explicit VR Big Endian', '1.2.840.10008.1.2.4.50': 'JPEG Baseline', '1.2.840.10008.1.2.4.51': 'JPEG Extended',
+  '1.2.840.10008.1.2.4.57': 'JPEG Lossless', '1.2.840.10008.1.2.4.70': 'JPEG Lossless SV1', '1.2.840.10008.1.2.4.80': 'JPEG-LS Lossless',
+  '1.2.840.10008.1.2.4.81': 'JPEG-LS Near-lossless', '1.2.840.10008.1.2.4.90': 'JPEG 2000 Lossless', '1.2.840.10008.1.2.4.91': 'JPEG 2000',
+  '1.2.840.10008.1.2.5': 'RLE Lossless'
+};
+
+function parseDataset(dv, pos, end, explicit, out) {
+  while (pos + 8 <= end) {
+    const g = dv.getUint16(pos, true), e = dv.getUint16(pos + 2, true);
+    const tag = ((g << 16) | e) >>> 0;
+    if (g === 0xFFFE) {               // delimiters
+      if (e === 0xE00D || e === 0xE0DD) return pos + 8;
+      pos += 8; continue;
+    }
+    let vr = null, len, hdr;
+    if (explicit) {
+      const c1 = dv.getUint8(pos + 4), c2 = dv.getUint8(pos + 5);
+      if (c1 >= 65 && c1 <= 90 && c2 >= 65 && c2 <= 90) {
+        vr = String.fromCharCode(c1, c2);
+        if (LONG_VR.has(vr)) { len = dv.getUint32(pos + 8, true); hdr = 12; }
+        else { len = dv.getUint16(pos + 6, true); hdr = 8; }
+      } else { len = dv.getUint32(pos + 4, true); hdr = 8; }
+    } else { len = dv.getUint32(pos + 4, true); hdr = 8; }
+    const vpos = pos + hdr;
+    if (tag === T.Pixel) {
+      if (len === 0xFFFFFFFF) { out.set(tag, { encapsulated: true, pos: vpos }); return end; }
+      out.set(tag, { pos: vpos, len }); pos = vpos + len; continue;
+    }
+    if (vr === 'SQ' || len === 0xFFFFFFFF || (!vr && SQ_TAGS.has(tag))) {
+      const items = [];
+      const sqEnd = len === 0xFFFFFFFF ? end : vpos + len;
+      let p = vpos;
+      while (p + 8 <= sqEnd) {
+        const ig = dv.getUint16(p, true), ie = dv.getUint16(p + 2, true), il = dv.getUint32(p + 4, true);
+        if (ig !== 0xFFFE) break;
+        if (ie === 0xE0DD) { p += 8; break; }
+        if (ie === 0xE000) {
+          const item = new Map();
+          if (il === 0xFFFFFFFF) p = parseDataset(dv, p + 8, sqEnd, explicit, item);
+          else { parseDataset(dv, p + 8, p + 8 + il, explicit, item); p = p + 8 + il; }
+          items.push(item);
+        } else p += 8;
+      }
+      out.set(tag, { items });
+      pos = len === 0xFFFFFFFF ? p : vpos + len;
+      continue;
+    }
+    if (vpos + len > end) break;
+    out.set(tag, { pos: vpos, len, vr });
+    pos = vpos + len;
+  }
+  return pos;
+}
+
+class DicomObj {
+  constructor(dv, ds, ts) { this.dv = dv; this.ds = ds; this.ts = ts; }
+  str(tag, ds = this.ds) {
+    const el = ds.get(tag); if (!el || el.items || el.len == null) return '';
+    let s = ''; const n = Math.min(el.len, 4096);
+    for (let i = 0; i < n; i++) { const c = this.dv.getUint8(el.pos + i); if (c === 0) break; s += String.fromCharCode(c); }
+    return s.trim();
+  }
+  us(tag, ds = this.ds) { const el = ds.get(tag); if (!el || el.items || el.len < 2) return undefined; return this.dv.getUint16(el.pos, true); }
+  nums(tag, ds = this.ds) { const s = this.str(tag, ds); if (!s) return null; const a = s.split('\\').map(parseFloat); return a.some(isNaN) ? null : a; }
+  // search nested functional groups (enhanced multi-frame)
+  find(tag, frame, kind) {
+    const pf = this.ds.get(T.PerFrame), sh = this.ds.get(T.Shared);
+    const look = (ds) => { if (!ds) return null; if (ds.has(tag)) return ds; for (const el of ds.values()) if (el.items) for (const it of el.items) { const r = look(it); if (r) return r; } return null; };
+    let src = null;
+    if (pf && pf.items && pf.items[frame]) src = look(pf.items[frame]);
+    if (!src && sh && sh.items && sh.items[0]) src = look(sh.items[0]);
+    if (!src && this.ds.has(tag)) src = this.ds;
+    if (!src) return kind === 'str' ? '' : null;
+    return kind === 'str' ? this.str(tag, src) : this.nums(tag, src);
+  }
+}
+
+async function inflateRaw(ab) {
+  const ds = new DecompressionStream('deflate-raw');
+  return await new Response(new Blob([ab]).stream().pipeThrough(ds)).arrayBuffer();
+}
+
+async function parseDicom(buf) {
+  let dv = new DataView(buf);
+  let pos = 0, ts = '1.2.840.10008.1.2';
+  const hasPreamble = buf.byteLength > 132 && dv.getUint32(128, false) === 0x4449434D; // 'DICM'
+  if (hasPreamble) {
+    pos = 132;
+    const meta = new Map();
+    while (pos + 8 <= buf.byteLength && dv.getUint16(pos, true) === 0x0002) {
+      const e = dv.getUint16(pos + 2, true);
+      const vr = String.fromCharCode(dv.getUint8(pos + 4), dv.getUint8(pos + 5));
+      let len, hdr;
+      if (LONG_VR.has(vr)) { len = dv.getUint32(pos + 8, true); hdr = 12; } else { len = dv.getUint16(pos + 6, true); hdr = 8; }
+      meta.set((0x0002 << 16 | e) >>> 0, { pos: pos + hdr, len });
+      pos += hdr + len;
+    }
+    const tmp = new DicomObj(dv, meta);
+    ts = tmp.str(T.TS) || ts;
+  } else {
+    // raw dataset without preamble: guess explicit/implicit
+    if (buf.byteLength < 8) return null;
+    const g = dv.getUint16(0, true);
+    if (g !== 0x0008 && g !== 0x0002 && g !== 0x0010 && g !== 0x0018 && g !== 0x0020 && g !== 0x0028) return null;
+    const c1 = dv.getUint8(4), c2 = dv.getUint8(5);
+    ts = (c1 >= 65 && c1 <= 90 && c2 >= 65 && c2 <= 90) ? '1.2.840.10008.1.2.1' : '1.2.840.10008.1.2';
+  }
+  ts = ts.replace(/\0/g, '').trim();
+  if (ts === '1.2.840.10008.1.2.2') throw new Error('unsupported:Big Endian');
+  if (ts === '1.2.840.10008.1.2.1.99') {
+    const inflated = await inflateRaw(buf.slice(pos));
+    buf = inflated; dv = new DataView(buf); pos = 0; ts = '1.2.840.10008.1.2.1';
+  }
+  const explicit = ts !== '1.2.840.10008.1.2';
+  const ds = new Map();
+  parseDataset(dv, pos, buf.byteLength, explicit, ds);
+  const obj = new DicomObj(dv, ds, ts);
+  obj.buf = buf;
+  return obj;
+}
+
+// Turn a parsed DICOM object into frames
+function extractFrames(d, fileName) {
+  const pix = d.ds.get(T.Pixel);
+  if (!pix) return [];
+  if (pix.encapsulated) {
+    const err = new Error('compressed'); err.ts = TS_NAMES[d.ts] || d.ts; throw err;
+  }
+  const rows = d.us(T.Rows), cols = d.us(T.Cols), bits = d.us(T.Bits) || 16, pixRep = d.us(T.PixRep) || 0;
+  const spp = d.us(T.Spp) || 1;
+  if (!rows || !cols) return [];
+  if (spp !== 1) throw new Error('unsupported:color image');
+  const nFrames = parseInt(d.str(T.Frames)) || 1;
+  const bpp = bits / 8, fsize = rows * cols * bpp;
+  const frames = [];
+  const common = {
+    rows, cols, bits, pixRep,
+    photo: d.str(T.Photo), study: d.str(T.StudyUID), series: d.str(T.SeriesUID), seriesDesc: d.str(T.SeriesDesc),
+    patient: d.str(T.PatientName).replace(/\^/g, ' '), patientId: d.str(T.PatientID), date: d.str(T.StudyDate), modality: d.str(T.Modality),
+    maker: (d.str(T.Manufacturer) + ' ' + d.str(T.Model)).trim(), ts: TS_NAMES[d.ts] || d.ts,
+    wc: (d.nums(T.WC) || [])[0], ww: (d.nums(T.WW) || [])[0], instance: parseInt(d.str(T.Instance)) || 0, file: fileName
+  };
+  for (let f = 0; f < nFrames; f++) {
+    const off = pix.pos + f * fsize;
+    if (off + fsize > d.buf.byteLength) break;
+    const ps = d.find(T.PixSp, f) || [1, 1];
+    frames.push(Object.assign({}, common, {
+      frame: f, buf: d.buf, off,
+      ipp: d.find(T.IPP, f), iop: d.find(T.IOP, f),
+      rowSp: ps[0], colSp: ps[1],
+      thick: (d.find(T.SliceTh, f) || [])[0], sbs: (d.find(T.SpacingBS, f) || [])[0],
+      slope: (d.find(T.Slope, f) || [1])[0] || 1, intercept: (d.find(T.Intercept, f) || [0])[0] || 0,
+    }));
+  }
+  return frames;
+}
+
+function readFramePixels(fr, out, outOff) {
+  const n = fr.rows * fr.cols, { slope, intercept } = fr;
+  let src;
+  if (fr.bits === 16) src = fr.pixRep ? new Int16Array(fr.buf.slice(fr.off, fr.off + n * 2)) : new Uint16Array(fr.buf.slice(fr.off, fr.off + n * 2));
+  else if (fr.bits === 8) src = new Uint8Array(fr.buf, fr.off, n);
+  else if (fr.bits === 32) src = fr.pixRep ? new Int32Array(fr.buf.slice(fr.off, fr.off + n * 4)) : new Uint32Array(fr.buf.slice(fr.off, fr.off + n * 4));
+  else throw new Error('unsupported:' + fr.bits + '-bit pixels');
+  for (let i = 0; i < n; i++) { const v = src[i] * slope + intercept; out[outOff + i] = v < -32768 ? -32768 : v > 32767 ? 32767 : Math.round(v); }
+}
+
+/* ---------------- ZIP (store + deflate) ---------------- */
+async function unzipEntries(buf) {
+  const dv = new DataView(buf);
+  let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Not a valid ZIP');
+  const cnt = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const out = [], td = new TextDecoder();
+  for (let i = 0; i < cnt; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const name = td.decode(new Uint8Array(buf, p + 46, nlen));
+    p += 46 + nlen + elen + clen;
+    if (name.endsWith('/') || name.includes('__MACOSX')) continue;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    if (method !== 0 && method !== 8) continue;
+    out.push({ name, arrayBuffer: async () => method === 0 ? buf.slice(start, start + csize) : inflateRaw(buf.slice(start, start + csize)) });
+  }
+  return out;
+}
+
+/* =====================================================================
+   LOADING → VOLUME
+   ===================================================================== */
+function showProgress(txt, frac) {
+  const p = $('#progress'); if (txt == null) { p.style.display = 'none'; return; }
+  p.style.display = 'block'; $('#progTxt').textContent = txt; $('#progBar').style.width = (100 * (frac || 0)) + '%';
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+async function loadFileList(files) {
+  files = Array.from(files);
+  if (!files.length) return;
+  const frames = []; const problems = {}; let compressedTS = null;
+  const queue = [...files];
+  let done = 0, total = queue.length;
+  while (queue.length) {
+    const f = queue.shift();
+    const name = f.webkitRelativePath || f.name || '';
+    showProgress(`Reading ${done + 1} / ${total} files…`, done / total);
+    if (done % 20 === 0) await tick();
+    done++;
+    try {
+      if (/DICOMDIR$/i.test(name) || /\.(txt|xml|html?|exe|dll|ini|pdf|jpg|png|inf)$/i.test(name) || /(^|\/)\./.test(name)) continue;
+      const buf = await f.arrayBuffer();
+      if (buf.byteLength > 4 && new DataView(buf).getUint32(0, true) === 0x04034b50) {
+        const ents = await unzipEntries(buf); queue.push(...ents); total += ents.length; continue;
+      }
+      const d = await parseDicom(buf);
+      if (!d) continue;
+      frames.push(...extractFrames(d, name));
+    } catch (err) {
+      if (err.message === 'compressed') compressedTS = err.ts;
+      else { const k = err.message.startsWith('unsupported:') ? err.message.slice(12) : 'unreadable file'; problems[k] = (problems[k] || 0) + 1; }
+    }
+  }
+  showProgress(null);
+  if (!frames.length) {
+    let msg = 'No readable DICOM images found.';
+    if (compressedTS) msg += `\n\nThese files use compressed DICOM (${compressedTS}), which this version can't decode yet. In your scanner software (or DS Core export), choose "uncompressed" / "DICOM 3.0 standard" / "no compression" and export again.`;
+    if (Object.keys(problems).length) msg += '\n\nProblems: ' + Object.entries(problems).map(([k, v]) => `${k} ×${v}`).join(', ');
+    alert(msg); return;
+  }
+  const warns = [];
+  if (compressedTS) warns.push(`Some files were skipped because they are compressed (${compressedTS}).`);
+  buildVolume(frames, warns);
+}
+
+let SERIES = []; // all loaded series, for the picker
+function buildVolume(frames, warns) {
+  // group by series + image size; rank by real volume size (unique slice positions × pixels),
+  // not file count — 4D/diffusion series repeat the same positions many times.
+  const groups = new Map();
+  for (const f of frames) { const k = f.series + '|' + f.rows + 'x' + f.cols; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); }
+  SERIES = [...groups.values()].map(g => {
+    const pos = new Set(g.map(f => f.ipp ? f.ipp.map(x => x.toFixed(2)).join(',') : 'i' + f.instance + '_' + f.frame));
+    const f0 = g[0];
+    return { frames: g, slices: pos.size, score: pos.size * f0.rows * f0.cols * (pos.size >= 10 ? 1 : 0.001),
+      label: `${f0.seriesDesc || f0.modality || 'Series'} · ${f0.cols}×${f0.rows} × ${pos.size} slices` };
+  }).sort((a, b) => b.score - a.score);
+  if (SERIES.length > 1) warns.push(`Found ${SERIES.length} image series. Showing "${SERIES[0].label}" — pick another under "Series" above if this isn't the CBCT.`);
+  buildFromSeries(0, warns);
+}
+function buildFromSeries(idx, warns) {
+  const sel = $('#seriesSel');
+  if (sel) {
+    sel.innerHTML = SERIES.map((s, i) => `<option value="${i}" ${i === idx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
+    sel.parentElement.style.display = SERIES.length > 1 ? 'flex' : 'none';
+  }
+  let fr = SERIES[idx].frames.slice();
+  const f0 = fr[0];
+  const iop = f0.iop && f0.iop.length === 6 ? f0.iop : [1, 0, 0, 0, 1, 0];
+  const rowDir = unit(iop.slice(0, 3)), colDir = unit(iop.slice(3, 6)), normal = unit(cross(rowDir, colDir));
+  const hasPos = fr.every(f => f.ipp && f.ipp.length === 3);
+  if (hasPos) fr.forEach(f => f._z = dot(f.ipp, normal)); else fr.forEach((f, i) => f._z = f.instance || i);
+  fr.sort((a, b) => a._z - b._z);
+  // remove duplicate positions
+  if (hasPos) fr = fr.filter((f, i) => i === 0 || Math.abs(f._z - fr[i - 1]._z) > 1e-4);
+  let sz;
+  if (hasPos && fr.length > 1) {
+    const diffs = []; for (let i = 1; i < fr.length; i++) diffs.push(fr[i]._z - fr[i - 1]._z);
+    const sorted = [...diffs].sort((a, b) => a - b); sz = sorted[sorted.length >> 1];
+    const worst = Math.max(...diffs.map(d => Math.abs(d - sz)));
+    if (worst > 0.1 * sz) warns.push(`Irregular slice spacing (median ${sz.toFixed(3)} mm, deviation up to ${worst.toFixed(3)} mm). Measurements along the vertical axis may be inaccurate.`);
+  } else sz = f0.sbs || f0.thick || f0.rowSp || 1;
+  if (Math.abs(Math.abs(normal[2]) - 1) > 0.05) warns.push('Scan is not axially oriented; view labels (anterior/superior) may not match anatomy.');
+  const nx = f0.cols, ny = f0.rows, nz = fr.length;
+  let data;
+  try { data = new Int16Array(nx * ny * nz); } catch (e) { alert('Scan too large for this browser’s memory (' + (nx * ny * nz * 2 / 1e6).toFixed(0) + ' MB). Try Chrome on a computer with more RAM.'); return; }
+  for (let k = 0; k < nz; k++) readFramePixels(fr[k], data, k * nx * ny);
+  const vol = {
+    nx, ny, nz, sx: f0.colSp, sy: f0.rowSp, sz, data,
+    origin: hasPos ? fr[0].ipp.slice() : [0, 0, 0], rowDir, colDir, normal,
+    meta: { patient: f0.patient, patientId: f0.patientId, date: f0.date, study: f0.study, series: f0.series, desc: f0.seriesDesc, modality: f0.modality, maker: f0.maker, ts: f0.ts },
+    invertPhoto: f0.photo === 'MONOCHROME1', wc: f0.wc, ww: f0.ww
+  };
+  if (Math.abs(vol.sx - vol.sy) > 0.01 * vol.sx) warns.push('Non-square pixels detected; handled, but double-check measurements.');
+  if (SERIES.length <= 1) SERIES = []; // free the raw file buffers (they can be as big as the volume)
+  setVolume(vol, warns);
+}
+
+function finishVolumeStats(vol) {
+  const d = vol.data; let mn = Infinity, mx = -Infinity;
+  const step = Math.max(1, Math.floor(d.length / 400000)); const samp = [];
+  for (let i = 0; i < d.length; i += step) { const v = d[i]; samp.push(v); if (v < mn) mn = v; if (v > mx) mx = v; }
+  samp.sort((a, b) => a - b);
+  vol.min = mn; vol.max = mx;
+  vol.p01 = samp[Math.floor(samp.length * 0.01)]; vol.p995 = samp[Math.floor(samp.length * 0.995)];
+  vol.p50 = samp[samp.length >> 1];
+  vol.X = (vol.nx - 1) * vol.sx; vol.Y = (vol.ny - 1) * vol.sy; vol.Z = (vol.nz - 1) * vol.sz;
+  vol.ps = Math.max(Math.min(vol.sx, vol.sy, vol.sz), Math.max(vol.X, vol.Y, vol.Z) / 900);
+  vol.hu = mn < -500; // looks Hounsfield-like
+}
+
+function setVolume(vol, warns) {
+  finishVolumeStats(vol);
+  S.vol = vol;
+  S.C = [vol.X / 2, vol.Y / 2, vol.Z / 2];
+  S.arch = { ctrl: [], s: null, ver: 0, z: null }; S.nerves = []; S.activeNerve = -1; S.implants = []; S.sel = -1; S.rulers = []; S.csS = 0; S.nextId = 1;
+  applyPreset('auto'); $('#wlPreset').value = 'auto';
+  S.invert = !!vol.invertPhoto;
+  const m = vol.meta;
+  $('#info').textContent =
+    `${m.patient || '(no name)'}${m.date ? ' · ' + m.date.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : ''}\n` +
+    `${m.modality || ''} ${m.maker || ''} ${m.desc || ''}\n` +
+    `${vol.nx}×${vol.ny}×${vol.nz} voxels · ${fmt(vol.sx, 3)}×${fmt(vol.sy, 3)}×${fmt(vol.sz, 3)} mm\n` +
+    `${fmt(vol.X, 0)}×${fmt(vol.Y, 0)}×${fmt(vol.Z, 0)} mm · ${m.ts || ''}`;
+  $('#warns').innerHTML = warns.map(w => `<div class="warnbox">${escapeHtml(w)}</div>`).join('');
+  for (const v of Object.values(VIEWS)) { v.zoom = 1; v.pan = [0, 0]; v.sig = null; }
+  // restore autosave
+  const saved = localStorage.getItem('ocp.plan.' + (vol.meta.study || 'demo'));
+  if (saved) { try { applyPlan(JSON.parse(saved), true); } catch (e) { } }
+  refreshUI(); redraw();
+}
+
+/* =====================================================================
+   DEMO PHANTOM (synthetic mandible — no patient data)
+   ===================================================================== */
+function makeDemo() {
+  const nx = 260, ny = 220, nz = 160, s = 0.4;
+  const data = new Int16Array(nx * ny * nz);
+  // arch: parabola-ish U in xy (mm), opening posterior (+y)
+  const cx = nx * s / 2, ay = 18, depth = 45, half = 38;
+  const archPt = t => { const x = cx + half * Math.sin(t * Math.PI / 2 * 1.05); const y = ay + depth * (1 - Math.cos(t * Math.PI / 2 * 1.05)); return [x, y]; };
+  const P = []; for (let i = 0; i <= 400; i++) P.push(archPt(-1 + 2 * i / 400));
+  const zBase = 12, zTop = 42; // bone from z=12..42 mm
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = i * s, y = j * s;
+    let best = 1e9, bi = 0;
+    for (let k = 0; k < P.length; k += 2) { const dx = x - P[k][0], dy = y - P[k][1], d = dx * dx + dy * dy; if (d < best) { best = d; bi = k; } }
+    const dist = Math.sqrt(best), tpar = -1 + 2 * bi / 400;
+    for (let k = 0; k < nz; k++) {
+      const z = k * s; let v = -1000;
+      if (Math.abs(z - 30) < 40 && dist < 25) v = 40; // soft tissue envelope
+      const hw = 5.5 + 1.5 * (1 - Math.abs(tpar)); // half width of bone (buccal-lingual)
+      const zt = zTop - 3 * Math.abs(tpar);
+      if (z > zBase && z < zt) {
+        const ez = Math.min(z - zBase, zt - z);
+        if (dist < hw) v = (hw - dist < 1.3 || ez < 1.3) ? 1600 : 650; // cortex vs cancellous
+      }
+      // teeth: crowns above crest, skip a gap (missing teeth) at two sites
+      const gap = (Math.abs(tpar - 0.55) < 0.12) || (Math.abs(tpar + 0.45) < 0.1);
+      if (!gap && z >= zt - 6 && z < zt + 9 && dist < 4) { const phase = (tpar * 14) % 1; if (Math.abs(phase) > 0.12) v = z > zt + 1 ? 3000 : 2200; }
+      // inferior alveolar nerve canal (posterior segments only)
+      const nz0 = 20 + 2 * (1 - Math.abs(tpar));
+      if (Math.abs(tpar) > 0.35 && dist < hw) { const dz = z - nz0, dd = dist - 0.5; if (dz * dz + dd * dd < 1.4 * 1.4) v = 150; }
+      data[k * nx * ny + j * nx + i] = v;
+    }
+  }
+  // add noise
+  for (let i = 0; i < data.length; i++) data[i] += ((i * 2654435761 >>> 0) % 81) - 40;
+  return {
+    nx, ny, nz, sx: s, sy: s, sz: s, data, origin: [0, 0, 0], rowDir: [1, 0, 0], colDir: [0, 1, 0], normal: [0, 0, 1],
+    meta: { patient: 'DEMO PHANTOM', patientId: 'demo', date: '', study: 'demo', series: 'demo', desc: 'Synthetic mandible', modality: 'CT', maker: 'OpenCBCT demo', ts: 'synthetic' }
+  };
+}
+
+/* =====================================================================
+   SAMPLING
+   ===================================================================== */
+function makeSampler(vol) {
+  const { nx, ny, nz, sx, sy, sz, data } = vol; const nxy = nx * ny; const bg = vol.min; const ix = 1 / sx, iy = 1 / sy, iz = 1 / sz;
+  return function (x, y, z) {
+    const fx = x * ix, fy = y * iy, fz = z * iz;
+    if (fx < 0 || fy < 0 || fz < 0 || fx > nx - 1 || fy > ny - 1 || fz > nz - 1) return bg;
+    const x0 = fx | 0, y0 = fy | 0, z0 = fz | 0;
+    const x1 = x0 + 1 < nx ? x0 + 1 : x0, y1 = y0 + 1 < ny ? y0 + 1 : y0, z1 = z0 + 1 < nz ? z0 + 1 : z0;
+    const ax = fx - x0, ay = fy - y0, az = fz - z0;
+    const o00 = z0 * nxy + y0 * nx, o01 = z0 * nxy + y1 * nx, o10 = z1 * nxy + y0 * nx, o11 = z1 * nxy + y1 * nx;
+    const c00 = data[o00 + x0] + (data[o00 + x1] - data[o00 + x0]) * ax;
+    const c01 = data[o01 + x0] + (data[o01 + x1] - data[o01 + x0]) * ax;
+    const c10 = data[o10 + x0] + (data[o10 + x1] - data[o10 + x0]) * ax;
+    const c11 = data[o11 + x0] + (data[o11 + x1] - data[o11 + x0]) * ax;
+    const c0 = c00 + (c01 - c00) * ay, c1 = c10 + (c11 - c10) * ay;
+    return c0 + (c1 - c0) * az;
+  };
+}
+
+/* =====================================================================
+   ARCH CURVE (Catmull-Rom, resampled by arc length)
+   ===================================================================== */
+function rebuildArch() {
+  const A = S.arch; A.ver++;
+  if (!S.vol || A.ctrl.length < 2) { A.s = null; return; }
+  const ps = S.vol.ps, c = A.ctrl;
+  const pts = [c[0], ...c, c[c.length - 1]];
+  const dense = [];
+  for (let i = 1; i < pts.length - 2; i++) {
+    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2];
+    for (let t = 0; t < 1; t += 1 / 60) {
+      const t2 = t * t, t3 = t2 * t;
+      dense.push([0, 1].map(k => 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)));
+    }
+  }
+  dense.push(c[c.length - 1]);
+  const cum = [0]; for (let i = 1; i < dense.length; i++) cum.push(cum[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
+  const L = cum[cum.length - 1]; const n = Math.max(2, Math.floor(L / ps) + 1);
+  const P = new Float64Array(n * 2), N = new Float64Array(n * 2), Tg = new Float64Array(n * 2);
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    const s = i * ps; while (j < cum.length - 2 && cum[j + 1] < s) j++;
+    const f = (s - cum[j]) / ((cum[j + 1] - cum[j]) || 1);
+    P[2 * i] = dense[j][0] + (dense[j + 1][0] - dense[j][0]) * f; P[2 * i + 1] = dense[j][1] + (dense[j + 1][1] - dense[j][1]) * f;
+  }
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2);
+    let tx = P[2 * b] - P[2 * a], ty = P[2 * b + 1] - P[2 * a + 1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    Tg[2 * i] = tx; Tg[2 * i + 1] = ty; N[2 * i] = -ty; N[2 * i + 1] = tx;
+  }
+  // buccal = away from control-point centroid (checked at middle)
+  const cx = c.reduce((a, p) => a + p[0], 0) / c.length, cy = c.reduce((a, p) => a + p[1], 0) / c.length;
+  const m = n >> 1; let sgn = ((P[2 * m] - cx) * N[2 * m] + (P[2 * m + 1] - cy) * N[2 * m + 1]) < 0 ? -1 : 1;
+  if (c.length === 2) sgn = 1;
+  for (let i = 0; i < 2 * n; i++) N[i] *= sgn;
+  A.s = { P, N, T: Tg, n, len: L };
+  S.csS = clamp(S.csS || L / 2, 0, L);
+}
+
+function archFrameAt(p) { // nearest arch sample to a 3D point → {k, T, N}
+  const A = S.arch.s; if (!A) return null;
+  let best = Infinity, bk = 0;
+  for (let k = 0; k < A.n; k++) { const dx = p[0] - A.P[2 * k], dy = p[1] - A.P[2 * k + 1], d = dx * dx + dy * dy; if (d < best) { best = d; bk = k; } }
+  return { k: bk, T: [A.T[2 * bk], A.T[2 * bk + 1], 0], N: [A.N[2 * bk], A.N[2 * bk + 1], 0], d: Math.sqrt(best) };
+}
+
+/* =====================================================================
+   VIEWS
+   ===================================================================== */
+const VIEWS = {};
+for (const id of ['pano', 'axial', 'cross', 'side']) {
+  const el = $('#vp-' + id);
+  VIEWS[id] = { id, el, canvas: el.querySelector('canvas'), lbl: el.querySelector('.lbl'), off: document.createElement('canvas'), zoom: 1, pan: [0, 0], sig: null };
+}
+let sideKind = 'coronal';
+
+function geom(v) {
+  const vol = S.vol; if (!vol) return null;
+  const ps = vol.ps, C = S.C, Zt = vol.Z;
+  const kind = v.id === 'side' ? sideKind : v.id;
+  if (kind === 'axial') {
+    const z = C[2];
+    return { kind, ps, w: Math.round(vol.X / ps) + 1, h: Math.round(vol.Y / ps) + 1, sig: 'a' + z,
+      toW: (i, j) => [i * ps, j * ps, z], fromW: p => [p[0] / ps, p[1] / ps, p[2] - z], hAx: [1, 0, 0], vAx: [0, 1, 0],
+      labels: ['R', 'L', 'A', 'P'], title: `Axial  z=${fmt(z)} mm` };
+  }
+  if (kind === 'coronal') {
+    const y = C[1];
+    return { kind, ps, w: Math.round(vol.X / ps) + 1, h: Math.round(Zt / ps) + 1, sig: 'c' + y,
+      toW: (i, j) => [i * ps, y, Zt - j * ps], fromW: p => [p[0] / ps, (Zt - p[2]) / ps, p[1] - y], hAx: [1, 0, 0], vAx: [0, 0, -1],
+      labels: ['R', 'L', 'S', 'I'], title: `Coronal  y=${fmt(y)} mm` };
+  }
+  if (kind === 'sagittal') {
+    const x = C[0];
+    return { kind, ps, w: Math.round(vol.Y / ps) + 1, h: Math.round(Zt / ps) + 1, sig: 's' + x,
+      toW: (i, j) => [x, i * ps, Zt - j * ps], fromW: p => [p[1] / ps, (Zt - p[2]) / ps, p[0] - x], hAx: [0, 1, 0], vAx: [0, 0, -1],
+      labels: ['A', 'P', 'S', 'I'], title: `Sagittal  x=${fmt(x)} mm` };
+  }
+  const A = S.arch.s; if (!A) return null;
+  if (kind === 'pano') {
+    const off = S.panoOffset;
+    return { kind, ps, w: A.n, h: Math.round(Zt / ps) + 1, sig: 'p' + S.arch.ver + '|' + off + '|' + S.panoThick, curved: true,
+      toW: (i, j) => { const k = clamp(Math.round(i), 0, A.n - 1); return [A.P[2 * k] + A.N[2 * k] * off, A.P[2 * k + 1] + A.N[2 * k + 1] * off, Zt - j * ps]; },
+      fromW: p => { const f = archFrameAt(p); const dx = p[0] - A.P[2 * f.k], dy = p[1] - A.P[2 * f.k + 1];
+        return [f.k + (dx * f.T[0] + dy * f.T[1]) / ps, (Zt - p[2]) / ps, dx * f.N[0] + dy * f.N[1] - off]; },
+      labels: ['start', 'end', 'S', 'I'], title: `Panoramic  slab ${S.panoThick} mm  shift ${S.panoOffset} mm` };
+  }
+  if (kind === 'cross') {
+    const k0 = clamp(Math.round(S.csS / ps), 0, A.n - 1); const W = S.csWidth; const w = Math.round(W / ps) + 1; const hw = (w - 1) / 2;
+    const Px = A.P[2 * k0], Py = A.P[2 * k0 + 1], Nx = A.N[2 * k0], Ny = A.N[2 * k0 + 1], Tx = A.T[2 * k0], Ty = A.T[2 * k0 + 1];
+    return { kind, ps, w, h: Math.round(Zt / ps) + 1, sig: 'x' + S.arch.ver + '|' + k0 + '|' + W, k0,
+      toW: (i, j) => { const u = (i - hw) * ps; return [Px + Nx * u, Py + Ny * u, Zt - j * ps]; },
+      fromW: p => { const dx = p[0] - Px, dy = p[1] - Py; return [(dx * Nx + dy * Ny) / ps + hw, (Zt - p[2]) / ps, dx * Tx + dy * Ty]; },
+      hAx: [Nx, Ny, 0], vAx: [0, 0, -1],
+      labels: ['L', 'B', 'S', 'I'], title: `Cross-section  ${fmt(S.csS)} mm along arch` };
+  }
+  return null;
+}
+
+function sampleView(v, g) {
+  const vol = S.vol, smp = makeSampler(vol), w = g.w, h = g.h, vals = v.vals, ps = g.ps;
+  if (g.kind === 'pano') {
+    const A = S.arch.s, off = S.panoOffset, th = S.panoThick, nst = th <= ps ? 1 : Math.max(2, Math.round(th / (ps * 2)));
+    for (let i = 0; i < w; i++) {
+      const px = A.P[2 * i], py = A.P[2 * i + 1], nx = A.N[2 * i], ny = A.N[2 * i + 1];
+      for (let j = 0; j < h; j++) {
+        const z = vol.Z - j * ps; let acc = 0;
+        for (let t = 0; t < nst; t++) { const u = off + (nst === 1 ? 0 : -th / 2 + th * t / (nst - 1)); acc += smp(px + nx * u, py + ny * u, z); }
+        vals[j * w + i] = acc / nst;
+      }
+    }
+    return;
+  }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const p = g.toW(i, j); vals[j * w + i] = smp(p[0], p[1], p[2]); }
+}
+
+/* ---------- Implant geometry ---------- */
+function implDir(im) { return unit(sub(im.apex, im.head)); }
+function radiusAt(im, t) {
+  const R = im.diameter / 2; if (im.shape === 'straight') return R;
+  const f = t / im.length; return f < 0.55 ? R : R - 0.25 * R * ((f - 0.55) / 0.45);
+}
+function implClass(im, d, p, m) {
+  const vx = p[0] - im.head[0], vy = p[1] - im.head[1], vz = p[2] - im.head[2];
+  const t = vx * d[0] + vy * d[1] + vz * d[2];
+  if (t < 0 || t > im.length + m) return 0;
+  const rr = vx * vx + vy * vy + vz * vz - t * t;
+  if (t <= im.length) { const r = radiusAt(im, t); if (rr <= r * r) return 2; return rr <= (r + m) * (r + m) ? 1 : 0; }
+  const rad = Math.max(0, Math.sqrt(Math.max(0, rr)) - radiusAt(im, im.length)), ax = t - im.length;
+  return ax * ax + rad * rad <= m * m ? 1 : 0;
+}
+function pointSegDist(p, a, b) {
+  const ab = sub(b, a), ap = sub(p, a); const l2 = dot(ab, ab); const t = l2 ? clamp(dot(ap, ab) / l2, 0, 1) : 0;
+  return norm(sub(ap, mul(ab, t)));
+}
+// distance from a point to the implant solid surface (0 if inside)
+function distToImplant(im, d, p) {
+  const v = sub(p, im.head), t = dot(v, d), rr = Math.sqrt(Math.max(0, dot(v, v) - t * t));
+  if (t < 0) { const rad = Math.max(0, rr - radiusAt(im, 0)); return Math.hypot(t, rad); }
+  if (t > im.length) { const rad = Math.max(0, rr - radiusAt(im, im.length)); return Math.hypot(t - im.length, rad); }
+  return Math.max(0, rr - radiusAt(im, t));
+}
+function nerveClearance(im) {
+  let best = Infinity; const d = implDir(im);
+  for (const nv of S.nerves) {
+    for (let s = 1; s < nv.pts.length; s++) {
+      const a = nv.pts[s - 1], b = nv.pts[s], L = norm(sub(b, a)), n = Math.max(1, Math.ceil(L / 0.2));
+      for (let k = 0; k <= n; k++) { const q = add(a, mul(sub(b, a), k / n)); const dd = distToImplant(im, d, q) - nv.r; if (dd < best) best = dd; }
+    }
+  }
+  return best;
+}
+function implantGap(a, b) {
+  const da = implDir(a), db = implDir(b); let best = Infinity;
+  for (let t = 0; t <= a.length; t += 0.5) { const qa = add(a.head, mul(da, t)); for (let u = 0; u <= b.length; u += 0.5) { const qb = add(b.head, mul(db, u)); const dd = norm(sub(qa, qb)) - radiusAt(a, t) - radiusAt(b, u); if (dd < best) best = dd; } }
+  return best;
+}
+function implStats(im) {
+  const d = implDir(im);
+  const ang = Math.acos(Math.min(1, Math.abs(d[2]))) * 180 / Math.PI;
+  const nc = nerveClearance(im);
+  let gap = Infinity, gapTo = null; for (const o of S.implants) if (o !== im) { const g = implantGap(im, o); if (g < gap) { gap = g; gapTo = o; } }
+  let mt = NaN, bl = NaN;
+  const fr = archFrameAt(im.head);
+  if (fr) { // decompose tilt into mesio-distal / bucco-lingual
+    const vert = S.jaw === 'upper' || im.jaw === 'upper' ? [0, 0, 1] : [0, 0, -1];
+    const md = Math.atan2(dot(d, fr.T), dot(d, vert)) * 180 / Math.PI, bli = Math.atan2(dot(d, fr.N), dot(d, vert)) * 180 / Math.PI;
+    mt = md; bl = bli;
+  }
+  // grey value inside body
+  let acc = 0, n = 0; const smp = makeSampler(S.vol);
+  for (let t = 0.5; t < im.length; t += 1) { const q = add(im.head, mul(d, t)); acc += smp(q[0], q[1], q[2]); n++; }
+  return { ang, nc, gap, gapTo, md: mt, bl, grey: n ? acc / n : NaN };
+}
+function implStatus(st) {
+  if (st.nc < 0 || st.gap < 0) return 'bad';
+  if (st.nc < S.safety || st.gap < 3) return 'warn';
+  return 'ok';
+}
+
+/* ---------- Render ---------- */
+let dirty = true;
+function redraw() { dirty = true; }
+function loop() { if (dirty) { dirty = false; for (const v of Object.values(VIEWS)) renderView(v); } requestAnimationFrame(loop); }
+
+function screenXf(v, g) {
+  const cw = v.canvas.width, ch = v.canvas.height;
+  const fit = Math.min(cw / g.w, ch / g.h) * v.zoom;
+  return { fit, ox: (cw - g.w * fit) / 2 + v.pan[0], oy: (ch - g.h * fit) / 2 + v.pan[1] };
+}
+
+function renderView(v) {
+  const dpr = window.devicePixelRatio || 1;
+  const cw = Math.max(1, Math.round(v.el.clientWidth * dpr)), ch = Math.max(1, Math.round(v.el.clientHeight * dpr));
+  if (v.canvas.width !== cw || v.canvas.height !== ch) { v.canvas.width = cw; v.canvas.height = ch; }
+  const ctx = v.canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cw, ch);
+  const g = geom(v); v.g = g;
+  if (!g) {
+    let msg = 'Open a scan (folder, files or ZIP) — or try the demo jaw.';
+    if (S.vol && (v.id === 'pano' || v.id === 'cross')) msg = 'Choose "Draw arch", then click 5–8 points along the middle of the jaw on the AXIAL view (one side to the other). Press Enter / double-click to finish.';
+    ctx.fillStyle = '#8b949e'; ctx.font = `${13 * dpr}px sans-serif`; wrapText(ctx, msg, 20 * dpr, 40 * dpr, cw - 40 * dpr, 18 * dpr);
+    v.lbl.textContent = v.id === 'pano' ? 'Panoramic' : v.id === 'cross' ? 'Cross-section' : v.id === 'axial' ? 'Axial' : sideKind;
+    return;
+  }
+  v.lbl.textContent = g.title;
+  const { w, h } = g;
+  if (v.off.width !== w || v.off.height !== h || !v.vals || v.vals.length !== w * h) {
+    v.off.width = w; v.off.height = h; v.vals = new Float32Array(w * h); v.cls = new Uint8Array(w * h); v.own = new Int16Array(w * h); v.sig = null;
+    v.img = v.off.getContext('2d').createImageData(w, h);
+  }
+  if (v.sig !== g.sig) { sampleView(v, g); v.sig = g.sig; }
+  // grey mapping
+  const px = v.img.data, vals = v.vals, lo = S.wl - S.ww / 2, k = 255 / S.ww, inv = S.invert;
+  for (let p = 0, q = 0; p < vals.length; p++, q += 4) {
+    let gv = (vals[p] - lo) * k; gv = gv < 0 ? 0 : gv > 255 ? 255 : gv; if (inv) gv = 255 - gv;
+    px[q] = px[q + 1] = px[q + 2] = gv; px[q + 3] = 255;
+  }
+  paintOverlays(v, g);
+  v.off.getContext('2d').putImageData(v.img, 0, 0);
+  const X = screenXf(v, g);
+  ctx.imageSmoothingEnabled = X.fit < 3;
+  ctx.drawImage(v.off, X.ox, X.oy, w * X.fit, h * X.fit);
+  drawVectors(v, g, X, ctx, dpr);
+}
+
+function paintOverlays(v, g) {
+  const { w, h } = g, cls = v.cls, own = v.own; cls.fill(0);
+  const ps = g.ps, m = S.safety;
+  const st = S.implants.map(implStats);
+  S._stats = st;
+  const testBox = (pts, rad, fn) => {
+    let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity, near = false;
+    for (const p of pts) { const f = g.fromW(p); if (f[0] < i0) i0 = f[0]; if (f[0] > i1) i1 = f[0]; if (f[1] < j0) j0 = f[1]; if (f[1] > j1) j1 = f[1]; }
+    const rp = rad / ps + 2;
+    i0 = Math.max(0, Math.floor(i0 - rp)); i1 = Math.min(w - 1, Math.ceil(i1 + rp)); j0 = Math.max(0, Math.floor(j0 - rp)); j1 = Math.min(h - 1, Math.ceil(j1 + rp));
+    if (g.curved) { i0 = Math.max(0, i0 - 4); i1 = Math.min(w - 1, i1 + 4); }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(i, j, j * w + i);
+  };
+  // nerves
+  S.nerves.forEach((nv, ni) => {
+    for (let s = 1; s < nv.pts.length; s++) {
+      const a = nv.pts[s - 1], b = nv.pts[s];
+      testBox([a, b], nv.r, (i, j, p) => { if (cls[p] >= 3) return; if (pointSegDist(g.toW(i, j), a, b) <= nv.r) { cls[p] = 3; own[p] = ni; } });
+    }
+  });
+  // implants (drawn over nerve)
+  S.implants.forEach((im, ii) => {
+    const d = implDir(im);
+    testBox([im.head, im.apex], im.diameter / 2 + m, (i, j, p) => {
+      const c = implClass(im, d, g.toW(i, j), m);
+      if (c === 2 && cls[p] !== 4) { cls[p] = 4; own[p] = ii; }
+      else if (c === 1 && cls[p] < 2) { cls[p] = 2; own[p] = ii; }
+    });
+  });
+  const px = v.img.data;
+  const col = { 3: [255, 214, 0], ok: [76, 194, 255], sel: [0, 255, 230], warn: [255, 176, 32], bad: [255, 70, 70] };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const p = j * w + i, c = cls[p]; if (!c) continue;
+    const edge = i === 0 || j === 0 || i === w - 1 || j === h - 1 || cls[p - 1] !== c || cls[p + 1] !== c || cls[p - w] !== c || cls[p + w] !== c;
+    let rgb, a;
+    if (c === 3) { rgb = col[3]; a = edge ? 0.9 : 0.35; }
+    else {
+      const ii = own[p], s = implStatus(st[ii]);
+      rgb = s === 'bad' ? col.bad : s === 'warn' ? col.warn : (ii === S.sel ? col.sel : col.ok);
+      if (c === 4) a = edge ? 1 : 0.45; else { if (!edge) continue; rgb = s === 'ok' ? [63, 208, 138] : rgb; a = 0.7; }
+    }
+    const q = p * 4; px[q] += (rgb[0] - px[q]) * a; px[q + 1] += (rgb[1] - px[q + 1]) * a; px[q + 2] += (rgb[2] - px[q + 2]) * a;
+  }
+}
+
+function drawVectors(v, g, X, ctx, dpr) {
+  const toS = (i, j) => [X.ox + (i + 0.5) * X.fit, X.oy + (j + 0.5) * X.fit];
+  const wS = p => { const f = g.fromW(p); return { s: toS(f[0], f[1]), depth: f[2] }; };
+  ctx.lineWidth = 1 * dpr;
+  // crosshair
+  const c = g.fromW(S.C), cs = toS(c[0], c[1]);
+  ctx.strokeStyle = 'rgba(255,80,160,.55)'; ctx.setLineDash([4 * dpr, 4 * dpr]);
+  if (g.kind !== 'pano' && g.kind !== 'cross') {
+    ctx.beginPath(); ctx.moveTo(cs[0], X.oy); ctx.lineTo(cs[0], X.oy + g.h * X.fit); ctx.moveTo(X.ox, cs[1]); ctx.lineTo(X.ox + g.w * X.fit, cs[1]); ctx.stroke();
+  } else { ctx.beginPath(); ctx.moveTo(X.ox, cs[1]); ctx.lineTo(X.ox + g.w * X.fit, cs[1]); ctx.stroke(); }
+  ctx.setLineDash([]);
+  const A = S.arch.s;
+  // arch on axial
+  if (g.kind === 'axial') {
+    if (A) {
+      ctx.strokeStyle = 'rgba(255,220,0,.85)'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath();
+      for (let k = 0; k < A.n; k += 2) { const s = toS(A.P[2 * k] / g.ps, A.P[2 * k + 1] / g.ps); k ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); } ctx.stroke();
+      // cross-section marker
+      const k0 = clamp(Math.round(S.csS / g.ps), 0, A.n - 1), L = S.csWidth / 2;
+      const a = toS((A.P[2 * k0] - A.N[2 * k0] * L) / g.ps, (A.P[2 * k0 + 1] - A.N[2 * k0 + 1] * L) / g.ps), b = toS((A.P[2 * k0] + A.N[2 * k0] * L) / g.ps, (A.P[2 * k0 + 1] + A.N[2 * k0 + 1] * L) / g.ps);
+      ctx.strokeStyle = '#4cc2ff'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.fillStyle = '#4cc2ff'; ctx.font = `${11 * dpr}px sans-serif`; ctx.fillText('B', b[0] + 4 * dpr, b[1]);
+    }
+    ctx.fillStyle = '#ffdc00';
+    for (const p of S.arch.ctrl) { const s = toS(p[0] / g.ps, p[1] / g.ps); ctx.beginPath(); ctx.arc(s[0], s[1], 3.5 * dpr, 0, 7); ctx.fill(); }
+  }
+  if (g.kind === 'pano' && A) {
+    const s = toS(S.csS / g.ps, 0); ctx.strokeStyle = '#4cc2ff'; ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath(); ctx.moveTo(s[0], X.oy); ctx.lineTo(s[0], X.oy + g.h * X.fit); ctx.stroke();
+  }
+  // nerve control points
+  S.nerves.forEach((nv, ni) => {
+    for (const p of nv.pts) { const r = wS(p); if (Math.abs(r.depth) < 3 || g.curved) { ctx.fillStyle = ni === S.activeNerve && S.tool === 'nerve' ? '#fff' : '#ffd600'; ctx.beginPath(); ctx.arc(r.s[0], r.s[1], 2.5 * dpr, 0, 7); ctx.fill(); } }
+  });
+  // implant axes, handles, labels
+  S.implants.forEach((im, ii) => {
+    const a = wS(im.head), b = wS(im.apex);
+    const near = Math.abs(a.depth) < im.diameter / 2 + 2 || Math.abs(b.depth) < im.diameter / 2 + 2;
+    if (!near) return;
+    ctx.strokeStyle = ii === S.sel ? '#00ffe6' : 'rgba(180,230,255,.8)'; ctx.lineWidth = 1 * dpr; ctx.setLineDash([3 * dpr, 3 * dpr]);
+    ctx.beginPath(); ctx.moveTo(a.s[0], a.s[1]); ctx.lineTo(b.s[0], b.s[1]); ctx.stroke(); ctx.setLineDash([]);
+    if (ii === S.sel) {
+      for (const [r, lab] of [[a, 'head'], [b, 'apex']]) { ctx.fillStyle = lab === 'head' ? '#00ffe6' : '#ff9df0'; ctx.beginPath(); ctx.arc(r.s[0], r.s[1], 5 * dpr, 0, 7); ctx.fill(); }
+    }
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${11 * dpr}px sans-serif`;
+    ctx.fillText(im.tooth ? '#' + im.tooth : 'I' + im.id, a.s[0] + 7 * dpr, a.s[1] - 4 * dpr);
+  });
+  // rulers
+  for (const r of S.rulers) if (r.view === v.id && r.sig === g.sig) {
+    const a = toS(r.ia[0], r.ia[1]), b = toS(r.ib[0], r.ib[1]);
+    ctx.strokeStyle = '#7CFC00'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.fillStyle = '#7CFC00'; ctx.font = `bold ${12 * dpr}px sans-serif`; ctx.fillText(fmt(r.mm, 1) + ' mm', (a[0] + b[0]) / 2 + 5 * dpr, (a[1] + b[1]) / 2 - 5 * dpr);
+  }
+  if (S.rulerStart && S.rulerStart.view === v.id) { const a = toS(S.rulerStart.ia[0], S.rulerStart.ia[1]); ctx.fillStyle = '#7CFC00'; ctx.beginPath(); ctx.arc(a[0], a[1], 3 * dpr, 0, 7); ctx.fill(); }
+  // orientation labels
+  ctx.fillStyle = 'rgba(200,220,255,.7)'; ctx.font = `${11 * dpr}px sans-serif`;
+  const [l, r, t, bt] = g.labels; const cw = v.canvas.width, ch = v.canvas.height;
+  ctx.fillText(l, 6 * dpr, ch / 2); ctx.fillText(r, cw - 30 * dpr, ch / 2); ctx.fillText(t, cw / 2, 28 * dpr); ctx.fillText(bt, cw / 2, ch - 8 * dpr);
+  // scale bar 10 mm
+  const L10 = 10 / g.ps * X.fit; ctx.strokeStyle = '#ccc'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.moveTo(10 * dpr, ch - 14 * dpr); ctx.lineTo(10 * dpr + L10, ch - 14 * dpr); ctx.stroke();
+  ctx.fillText('10 mm', 12 * dpr, ch - 20 * dpr);
+}
+
+function wrapText(ctx, text, x, y, maxW, lh) {
+  const words = text.split(' '); let line = '';
+  for (const wd of words) { const t = line + wd + ' '; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = wd + ' '; y += lh; } else line = t; }
+  ctx.fillText(line, x, y);
+}
+
+/* =====================================================================
+   INTERACTION
+   ===================================================================== */
+function evtNative(v, e) {
+  const r = v.canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const sx = (e.clientX - r.left) * dpr, sy = (e.clientY - r.top) * dpr;
+  const X = screenXf(v, v.g);
+  return { i: (sx - X.ox) / X.fit - 0.5, j: (sy - X.oy) / X.fit - 0.5, sx, sy, X };
+}
+
+let drag = null;
+for (const v of Object.values(VIEWS)) {
+  const cv = v.canvas;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => {
+    if (!v.g) return; cv.setPointerCapture(e.pointerId);
+    const n = evtNative(v, e), g = v.g, dpr = window.devicePixelRatio || 1;
+    if (e.button === 2) { drag = { type: 'wl', x: e.clientX, y: e.clientY, ww: S.ww, wl: S.wl }; return; }
+    if (e.button === 1 || e.shiftKey) { drag = { type: 'pan', v, x: e.clientX, y: e.clientY, pan: v.pan.slice() }; return; }
+    const W = g.toW(n.i, n.j);
+    if (S.tool === 'arch') {
+      if (g.kind !== 'axial') { flash('Draw the arch on the AXIAL view'); return; }
+      S.arch.ctrl.push([W[0], W[1]]); S.arch.z = S.C[2]; rebuildArch(); changed(); return;
+    }
+    if (S.tool === 'nerve') {
+      if (S.activeNerve < 0 || !S.nerves[S.activeNerve]) { S.nerves.push({ name: 'Nerve ' + (S.nerves.length + 1), r: S.nerveR, pts: [] }); S.activeNerve = S.nerves.length - 1; }
+      S.nerves[S.activeNerve].pts.push(W); changed(); return;
+    }
+    if (S.tool === 'implant') {
+      addImplant(W); setTool('nav'); return;
+    }
+    if (S.tool === 'ruler') {
+      if (!S.rulerStart) S.rulerStart = { view: v.id, ia: [n.i, n.j], w: W };
+      else { S.rulers.push({ view: v.id, sig: g.sig, ia: S.rulerStart.ia, ib: [n.i, n.j], mm: norm(sub(W, S.rulerStart.w)) }); S.rulerStart = null; }
+      redraw(); return;
+    }
+    // navigate: implant handles first
+    const im = S.implants[S.sel];
+    if (im) {
+      for (const which of ['head', 'apex']) {
+        const f = g.fromW(im[which]); const s = [n.X.ox + (f[0] + 0.5) * n.X.fit, n.X.oy + (f[1] + 0.5) * n.X.fit];
+        if (Math.hypot(s[0] - n.sx, s[1] - n.sy) < 9 * dpr && Math.abs(f[2]) < im.diameter / 2 + 2) { drag = { type: which, v, last: W }; return; }
+      }
+    }
+    for (let ii = S.implants.length - 1; ii >= 0; ii--) {
+      const o = S.implants[ii]; if (implClass(o, implDir(o), W, 0) === 2) { selectImplant(ii, false); drag = { type: 'body', v, last: W }; return; }
+    }
+    drag = { type: 'cursor', v }; setCursorFrom(v, n);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag || !v.g) return;
+    if (drag.type === 'wl') { S.ww = Math.max(1, drag.ww + (e.clientX - drag.x) * (S.vol.p995 - S.vol.p01) / 300); S.wl = drag.wl - (e.clientY - drag.y) * (S.vol.p995 - S.vol.p01) / 300; redraw(); return; }
+    if (drag.type === 'pan') { drag.v.pan = [drag.pan[0] + (e.clientX - drag.x) * devicePixelRatio, drag.pan[1] + (e.clientY - drag.y) * devicePixelRatio]; redraw(); return; }
+    if (drag.v !== v) return;
+    const n = evtNative(v, e);
+    if (drag.type === 'cursor') { setCursorFrom(v, n); return; }
+    const W = v.g.toW(n.i, n.j), d = sub(W, drag.last); drag.last = W;
+    const im = S.implants[S.sel]; if (!im) return;
+    if (drag.type === 'body') { im.head = add(im.head, d); im.apex = add(im.apex, d); }
+    else if (drag.type === 'apex') { const na = add(im.apex, d); im.apex = add(im.head, mul(unit(sub(na, im.head)), im.length)); }
+    else if (drag.type === 'head') { const nh = add(im.head, d); im.head = add(im.apex, mul(unit(sub(nh, im.apex)), im.length)); }
+    changed(true);
+  });
+  cv.addEventListener('pointerup', () => { if (drag && ['body', 'head', 'apex'].includes(drag.type)) changed(); drag = null; });
+  cv.addEventListener('dblclick', () => { if (S.tool === 'arch' || S.tool === 'nerve') setTool('nav'); });
+  cv.addEventListener('wheel', e => {
+    if (!v.g) return; e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      const n = evtNative(v, e); const f = Math.exp(-e.deltaY * 0.0015); const z0 = v.zoom; v.zoom = clamp(v.zoom * f, 0.3, 30);
+      const k = v.zoom / z0; // keep point under mouse fixed
+      const cw = v.canvas.width, ch = v.canvas.height;
+      const cx = cw / 2 + v.pan[0], cy = ch / 2 + v.pan[1];
+      v.pan = [v.pan[0] + (n.sx - cx) * (1 - k), v.pan[1] + (n.sy - cy) * (1 - k)]; redraw(); return;
+    }
+    const st = (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? 5 : 1);
+    scrollView(v, st);
+  }, { passive: false });
+}
+
+function scrollView(v, st) {
+  const g = v.g, vol = S.vol; if (!g) return;
+  if (g.kind === 'axial') S.C[2] = clamp(S.C[2] - st * vol.sz, 0, vol.Z);
+  else if (g.kind === 'coronal') S.C[1] = clamp(S.C[1] + st * vol.sy, 0, vol.Y);
+  else if (g.kind === 'sagittal') S.C[0] = clamp(S.C[0] + st * vol.sx, 0, vol.X);
+  else if (g.kind === 'cross') S.csS = clamp(S.csS + st * 0.5, 0, S.arch.s.len);
+  else if (g.kind === 'pano') { S.panoOffset = clamp(S.panoOffset + st * 0.5, -15, 15); $('#panoOff').value = S.panoOffset; $('#panoOffV').textContent = S.panoOffset + ' mm'; }
+  redraw();
+}
+
+function setCursorFrom(v, n) {
+  const g = v.g, W = g.toW(clamp(n.i, 0, g.w - 1), clamp(n.j, 0, g.h - 1));
+  S.C = [clamp(W[0], 0, S.vol.X), clamp(W[1], 0, S.vol.Y), clamp(W[2], 0, S.vol.Z)];
+  if (g.kind === 'pano') S.csS = clamp(n.i, 0, g.w - 1) * g.ps;
+  if (g.kind === 'axial' && S.arch.s) { const f = archFrameAt(W); if (f && f.d < S.csWidth / 2) S.csS = f.k * g.ps; }
+  redraw();
+}
+
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,select')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape' || k === 'enter') { S.rulerStart = null; setTool('nav'); }
+  else if (k === 'n') setTool('nav'); else if (k === 'a') setTool('arch'); else if (k === 'v') setTool('nerve'); else if (k === 'i') setTool('implant'); else if (k === 'r') setTool('ruler');
+  else if ((k === 'delete' || k === 'backspace') && S.sel >= 0) { deleteImplant(S.sel); }
+  else if (k === 'arrowup' || k === 'arrowdown') { const v = hoverView || VIEWS.axial; scrollView(v, k === 'arrowup' ? -1 : 1); e.preventDefault(); }
+  else if (k === 'z' && (e.metaKey || e.ctrlKey)) undo();
+});
+let hoverView = null; for (const v of Object.values(VIEWS)) v.canvas.addEventListener('pointerenter', () => hoverView = v);
+
+/* ---------- implants ---------- */
+function addImplant(head) {
+  const lib = S.library[0];
+  const prev = S.implants[S.sel];
+  const sys = prev ? prev.system : lib.system, L = prev ? prev.length : 10, D = prev ? prev.diameter : 4.0;
+  const libE = S.library.find(l => l.system === sys) || lib;
+  const dirv = S.jaw === 'upper' ? [0, 0, 1] : [0, 0, -1];
+  const im = { id: S.nextId++, tooth: guessTooth(head), system: sys, shape: libE.shape, diameter: D, length: L, jaw: S.jaw, head, apex: add(head, mul(dirv, L)), note: '' };
+  S.implants.push(im); selectImplant(S.implants.length - 1, true); changed();
+}
+function deleteImplant(i) { S.implants.splice(i, 1); S.sel = -1; changed(); }
+function selectImplant(i, jump) {
+  S.sel = i; const im = S.implants[i];
+  if (im && jump !== false) {
+    const mid = mul(add(im.head, im.apex), 0.5); S.C = mid;
+    const f = archFrameAt(mid); if (f) S.csS = f.k * S.vol.ps;
+  }
+  refreshUI(); redraw();
+}
+function guessTooth(p) {
+  // FDI guess from arch position: needs arch drawn from patient's right to left (screen left→right on axial).
+  const f = archFrameAt(p); if (!f) return '';
+  const A = S.arch.s; const u = f.k / (A.n - 1); // 0..1
+  const side = u < 0.5 ? 'R' : 'L'; const fromMid = Math.abs(u - 0.5) * 2; // 0 at midline, 1 at end
+  const toothNo = clamp(Math.ceil(fromMid * 8 + 0.0001), 1, 8);
+  const q = S.jaw === 'upper' ? (side === 'R' ? 1 : 2) : (side === 'R' ? 4 : 3);
+  return '' + q + toothNo;
+}
+function rotateImplant(im, axis, deg) {
+  const a = deg * Math.PI / 180, k = unit(axis), v = sub(im.apex, im.head);
+  const c = Math.cos(a), s = Math.sin(a);
+  const r = add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1 - c)));
+  im.apex = add(im.head, mul(unit(r), im.length)); changed();
+}
+function localAxes(im) {
+  const f = archFrameAt(im.head); if (f) return { T: f.T, N: f.N }; return { T: [1, 0, 0], N: [0, 1, 0] };
+}
+
+/* ---------- history / autosave ---------- */
+const hist = []; let saveT = null;
+function snapshot() { return JSON.stringify({ a: S.arch.ctrl, n: S.nerves, i: S.implants }); }
+let lastSnap = null;
+function changed(light) {
+  redraw();
+  if (light) { refreshImplStats(); return; }
+  const snap = snapshot(); if (snap !== lastSnap) { if (lastSnap) hist.push(lastSnap); if (hist.length > 100) hist.shift(); lastSnap = snap; }
+  refreshUI();
+  clearTimeout(saveT); saveT = setTimeout(autosave, 600);
+}
+function undo() {
+  const s = hist.pop(); if (!s) return; const o = JSON.parse(s);
+  S.arch.ctrl = o.a; S.nerves = o.n; S.implants = o.i; S.sel = Math.min(S.sel, S.implants.length - 1); rebuildArch(); lastSnap = s; refreshUI(); redraw(); autosave();
+}
+function autosave() { if (!S.vol) return; try { localStorage.setItem('ocp.plan.' + (S.vol.meta.study || 'demo'), JSON.stringify(buildPlan(false))); } catch (e) { } }
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function flash(msg) { const d = document.createElement('div'); d.textContent = msg; Object.assign(d.style, { position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', background: '#145a85', padding: '8px 14px', borderRadius: '8px', zIndex: 40 }); document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+function setTool(t) {
+  S.tool = t; if (t !== 'nerve') S.activeNerve = -1; S.rulerStart = null;
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  const tips = { arch: 'Click 5–8 points along the jaw on the AXIAL view, side to side. Enter = done.', nerve: 'Click along the nerve canal on the panoramic and cross-section views. Enter = done.', implant: S.arch.s ? 'Click where the top (platform) of the implant should be — cross-section view is best.' : 'Tip: draw the arch first for panoramic & cross-section views.', ruler: 'Click two points.' };
+  if (tips[t]) flash(tips[t]);
+  for (const v of Object.values(VIEWS)) v.canvas.style.cursor = t === 'nav' ? 'default' : 'crosshair';
+  redraw();
+}
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { if (!S.vol) return flash('Open a scan first'); setTool(b.dataset.tool); });
+
+function refreshImplStats() {
+  document.querySelectorAll('#implList .impl').forEach(div => {
+    const i = +div.dataset.i, im = S.implants[i]; if (!im) return; const st = implStats(im);
+    div.querySelector('.m').innerHTML = statLine(st);
+  });
+  renderEditor();
+}
+function statLine(st) {
+  const s = implStatus(st);
+  const nc = st.nc === Infinity ? 'no nerve traced' : `nerve ${fmt(st.nc)} mm`;
+  const gp = st.gap === Infinity ? '' : ` · neighbor ${fmt(st.gap)} mm`;
+  return `<span class="badge b-${s}">${s === 'ok' ? 'OK' : s === 'warn' ? 'CHECK' : 'CONFLICT'}</span> ${nc}${gp} · ${fmt(st.ang, 0)}° from vertical`;
+}
+function refreshUI() {
+  // nerves
+  $('#nerveList').innerHTML = S.nerves.map((n, i) => `${escapeHtml(n.name)}: ${n.pts.length} pts · r ${n.r} mm <a href="#" data-dn="${i}" style="color:#ff8a8a">delete</a>`).join('<br>');
+  document.querySelectorAll('[data-dn]').forEach(a => a.onclick = e => { e.preventDefault(); S.nerves.splice(+a.dataset.dn, 1); S.activeNerve = -1; changed(); });
+  // implants
+  const L = $('#implList');
+  if (!S.implants.length) L.innerHTML = S.vol ? 'No implants yet. Draw an arch, then choose <b>Place implant</b>.' : '';
+  else L.innerHTML = S.implants.map((im, i) => `<div class="impl ${i === S.sel ? 'sel' : ''}" data-i="${i}"><div class="t">${im.tooth ? '#' + escapeHtml(im.tooth) + ' · ' : ''}${escapeHtml(im.system)} Ø${im.diameter} × ${im.length} mm</div><div class="m">${statLine(implStats(im))}</div></div>`).join('');
+  L.querySelectorAll('.impl').forEach(d => d.onclick = () => selectImplant(+d.dataset.i));
+  renderEditor();
+}
+function renderEditor() {
+  const E = $('#implEdit'); const im = S.implants[S.sel];
+  if (!im) { E.innerHTML = ''; return; }
+  if (E.dataset.for === String(im.id) && E.contains(document.activeElement)) { updateEditorStats(im); return; }
+  E.dataset.for = im.id;
+  const lib = S.library.find(l => l.system === im.system) || S.library[S.library.length - 1];
+  E.innerHTML = `
+  <div class="row"><label>Tooth (FDI)</label><input id="eTooth" value="${escapeHtml(im.tooth || '')}" style="width:50px">
+    <select id="eSys">${S.library.map(l => `<option ${l.system === im.system ? 'selected' : ''}>${escapeHtml(l.system)}</option>`).join('')}</select></div>
+  <div class="row"><label>Ø</label><input id="eD" type="number" step="0.1" min="1" value="${im.diameter}" list="dlD"><label>Length</label><input id="eL" type="number" step="0.5" min="3" value="${im.length}" list="dlL"> mm
+    <datalist id="dlD">${lib.diameters.map(x => `<option value="${x}">`).join('')}</datalist><datalist id="dlL">${lib.lengths.map(x => `<option value="${x}">`).join('')}</datalist></div>
+  <div class="small">${escapeHtml(lib.note || '')} Sizes: Ø ${lib.diameters.join(', ')} · L ${lib.lengths.join(', ')}</div>
+  <div class="row"><label>Tilt</label>
+    <button data-rot="T,2" title="mesial/distal (seen on panoramic)">◀ M-D</button><button data-rot="T,-2">M-D ▶</button>
+    <button data-rot="N,2" title="bucco-lingual (seen on cross-section)">◀ B-L</button><button data-rot="N,-2">B-L ▶</button></div>
+  <div class="row"><label>Depth</label><button data-depth="-0.5">▲ 0.5 mm up</button><button data-depth="0.5">▼ 0.5 mm deeper</button></div>
+  <div class="row"><button id="eUpright">Make vertical</button><button id="eDel" style="color:#ff8a8a">Delete implant</button></div>
+  <div id="eStats" class="small"></div>
+  <input id="eNote" placeholder="note for this implant" value="${escapeHtml(im.note || '')}" style="width:100%">`;
+  updateEditorStats(im);
+  $('#eTooth').oninput = e => { im.tooth = e.target.value; changed(); };
+  $('#eNote').oninput = e => { im.note = e.target.value; clearTimeout(saveT); saveT = setTimeout(autosave, 600); };
+  $('#eSys').onchange = e => { im.system = e.target.value; const l = S.library.find(x => x.system === im.system); if (l) im.shape = l.shape; E.dataset.for = ''; changed(); };
+  $('#eD').onchange = e => { im.diameter = Math.max(1, +e.target.value || 4); changed(); };
+  $('#eL').onchange = e => { im.length = Math.max(3, +e.target.value || 10); im.apex = add(im.head, mul(implDir(im), im.length)); changed(); };
+  E.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { const [ax, dg] = b.dataset.rot.split(','); const la = localAxes(im); rotateImplant(im, ax === 'T' ? la.N : la.T, +dg * (ax === 'T' ? 1 : 1)); });
+  E.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { const d = mul(implDir(im), +b.dataset.depth); im.head = add(im.head, d); im.apex = add(im.apex, d); changed(); });
+  $('#eUpright').onclick = () => { im.apex = add(im.head, [0, 0, im.jaw === 'upper' ? im.length : -im.length]); changed(); };
+  $('#eDel').onclick = () => deleteImplant(S.sel);
+}
+function updateEditorStats(im) {
+  const st = implStats(im), el = $('#eStats'); if (!el) return;
+  el.innerHTML = `${statLine(st)}<br>Mesio-distal tilt ${fmt(st.md, 0)}° · bucco-lingual tilt ${fmt(st.bl, 0)}°<br>Mean grey value along body: ${fmt(st.grey, 0)} <i>(relative only — CBCT grey values are not HU)</i>` +
+    (st.gapTo ? `<br>Nearest implant: ${st.gapTo.tooth ? '#' + escapeHtml(st.gapTo.tooth) : 'I' + st.gapTo.id} (rule of thumb ≥ 3 mm)` : '') +
+    `<br>Nerve safety rule: ≥ ${S.safety} mm (setting above)`;
+}
+
+// display controls
+function applyPreset(p) {
+  const v = S.vol; if (!v) return;
+  if (p === 'auto') { S.wl = (v.p01 + v.p995) / 2; S.ww = Math.max(1, v.p995 - v.p01); if (v.wc && v.ww && v.hu) { S.wl = v.wc; S.ww = v.ww; } }
+  else if (v.hu) { const t = { bone: [2500, 700], wide: [4500, 1200], soft: [500, 60] }[p]; S.ww = t[0]; S.wl = t[1]; }
+  else { const r = v.p995 - v.p01, b = v.p01; const t = { bone: [0.6, 0.65], wide: [1.1, 0.5], soft: [0.3, 0.2] }[p]; S.ww = r * t[0]; S.wl = b + r * t[1]; }
+  redraw();
+}
+$('#wlPreset').onchange = e => applyPreset(e.target.value);
+$('#btnInvert').onclick = () => { S.invert = !S.invert; redraw(); };
+$('#btnResetView').onclick = () => { for (const v of Object.values(VIEWS)) { v.zoom = 1; v.pan = [0, 0]; } redraw(); };
+$('#panoThick').oninput = e => { S.panoThick = +e.target.value; $('#panoThickV').textContent = S.panoThick + ' mm'; redraw(); };
+$('#panoOff').oninput = e => { S.panoOffset = +e.target.value; $('#panoOffV').textContent = S.panoOffset + ' mm'; redraw(); };
+$('#csW').oninput = e => { S.csWidth = +e.target.value; $('#csWV').textContent = S.csWidth + ' mm'; redraw(); };
+$('#sideKind').onchange = e => { sideKind = e.target.value; VIEWS.side.sig = null; redraw(); };
+$('#jaw').onchange = e => { S.jaw = e.target.value; };
+$('#nerveR').onchange = e => { S.nerveR = +e.target.value || 1.25; if (S.activeNerve >= 0) S.nerves[S.activeNerve].r = S.nerveR; else if (S.nerves.length) S.nerves[S.nerves.length - 1].r = S.nerveR; changed(); };
+$('#safety').onchange = e => { S.safety = Math.max(0, +e.target.value); changed(); };
+$('#btnArchClear').onclick = () => { S.arch.ctrl = []; rebuildArch(); changed(); };
+$('#btnNerveNew').onclick = () => { if (!S.vol) return; S.activeNerve = -1; setTool('nerve'); };
+$('#btnRulerClear').onclick = () => { S.rulers = []; redraw(); };
+$('#notes').oninput = e => { S.notes = e.target.value; clearTimeout(saveT); saveT = setTimeout(autosave, 600); };
+$('#libText').value = JSON.stringify(S.library, null, 1);
+$('#btnLibSave').onclick = () => { try { const l = JSON.parse($('#libText').value); if (!Array.isArray(l) || !l.every(x => x.system && x.diameters && x.lengths)) throw 0; S.library = l; localStorage.setItem('ocp.library', JSON.stringify(l)); flash('Library saved'); refreshUI(); } catch (e) { alert('Library must be a JSON list of {system, shape, diameters[], lengths[], note}'); } };
+$('#btnLibReset').onclick = () => { S.library = DEFAULT_LIBRARY; localStorage.removeItem('ocp.library'); $('#libText').value = JSON.stringify(S.library, null, 1); refreshUI(); };
+
+// loading UI
+$('#seriesSel').onchange = e => { showProgress('Building volume…', 0.5); setTimeout(() => { buildFromSeries(+e.target.value, []); showProgress(null); }, 10); };
+$('#btnFolder').onclick = () => $('#inFolder').click();
+$('#btnFiles').onclick = () => $('#inFiles').click();
+$('#inFolder').onchange = e => { loadFileList(e.target.files); e.target.value = ''; };
+$('#inFiles').onchange = e => { loadFileList(e.target.files); e.target.value = ''; };
+$('#btnDemo').onclick = async () => { showProgress('Building demo jaw…', 0.3); await tick(); const v = makeDemo(); showProgress(null); SERIES = []; $('#seriesSel').parentElement.style.display = 'none';
+  setVolume(v, ['Demo: a synthetic lower jaw with two missing-tooth gaps and a nerve canal. Try: Draw arch → Trace nerve → Place implant.']); };
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#drop').style.display = 'flex'; });
+window.addEventListener('dragleave', e => { dragDepth--; if (dragDepth <= 0) $('#drop').style.display = 'none'; });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', async e => {
+  e.preventDefault(); dragDepth = 0; $('#drop').style.display = 'none';
+  const items = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!items.length) return loadFileList(e.dataTransfer.files);
+  const files = [];
+  const walk = async ent => {
+    if (ent.isFile) files.push(await new Promise((res, rej) => ent.file(f => { Object.defineProperty(f, 'webkitRelativePath', { value: ent.fullPath }); res(f); }, rej)));
+    else if (ent.isDirectory) { const r = ent.createReader(); let batch; do { batch = await new Promise((res, rej) => r.readEntries(res, rej)); for (const b of batch) await walk(b); } while (batch.length); }
+  };
+  showProgress('Scanning folder…', 0); for (const it of items) await walk(it);
+  loadFileList(files);
+});
+new ResizeObserver(() => redraw()).observe($('#main'));
+
+/* =====================================================================
+   EXPORT
+   ===================================================================== */
+function toLPS(p) { const v = S.vol; return add(add(add(v.origin, mul(v.rowDir, p[0])), mul(v.colDir, p[1])), mul(v.normal, p[2])).map(x => +x.toFixed(3)); }
+const r3 = p => p.map(x => +x.toFixed(3));
+function buildPlan(forExport) {
+  const v = S.vol, incl = $('#inclName').checked || !forExport;
+  return {
+    app: 'OpenCBCT Planner', format: 'ocp-plan', version: 1, saved: new Date().toISOString(),
+    disclaimer: 'Planning aid only. Not a medical device. Verify before clinical use.',
+    study: { studyUID: v.meta.study, seriesUID: v.meta.series, patient: incl ? v.meta.patient : undefined, patientId: incl ? v.meta.patientId : undefined, date: v.meta.date,
+      dims: [v.nx, v.ny, v.nz], spacing: [v.sx, v.sy, v.sz], originLPS: v.origin, rowDir: v.rowDir, colDir: v.colDir, sliceDir: v.normal },
+    coordinates: 'volume mm (x=column*colSpacing, y=row*rowSpacing, z=slice*sliceSpacing); *_lps fields are DICOM patient coordinates (LPS, mm)',
+    settings: { safetyMarginMm: S.safety, jaw: S.jaw },
+    arch: { points: S.arch.ctrl.map(p => r3(p)), z: S.arch.z },
+    nerves: S.nerves.map(n => ({ name: n.name, radiusMm: n.r, points: n.pts.map(r3), points_lps: n.pts.map(toLPS) })),
+    implants: S.implants.map(im => { const st = implStats(im); return {
+      id: im.id, tooth: im.tooth, system: im.system, shape: im.shape, diameterMm: im.diameter, lengthMm: im.length, jaw: im.jaw, note: im.note,
+      head: r3(im.head), apex: r3(im.apex), head_lps: toLPS(im.head), apex_lps: toLPS(im.apex), axis_lps: unit(sub(toLPS(im.apex), toLPS(im.head))).map(x => +x.toFixed(4)),
+      nerveClearanceMm: st.nc === Infinity ? null : +st.nc.toFixed(2), nearestImplantGapMm: st.gap === Infinity ? null : +st.gap.toFixed(2), angleFromVerticalDeg: +st.ang.toFixed(1) }; }),
+    rulers: S.rulers.map(r => ({ view: r.view, mm: +r.mm.toFixed(2) })),
+    notes: S.notes
+  };
+}
+function applyPlan(p, silent) {
+  if (!p || p.format !== 'ocp-plan') throw new Error('Not an OpenCBCT plan file');
+  if (!silent && S.vol.meta.study && p.study && p.study.studyUID && p.study.studyUID !== S.vol.meta.study && !confirm('This plan was made on a DIFFERENT scan (study UID mismatch). Load anyway?')) return;
+  S.arch.ctrl = (p.arch && p.arch.points) || []; S.arch.z = p.arch && p.arch.z; rebuildArch();
+  S.nerves = (p.nerves || []).map(n => ({ name: n.name, r: n.radiusMm, pts: n.points }));
+  S.implants = (p.implants || []).map(i => ({ id: i.id, tooth: i.tooth, system: i.system, shape: i.shape, diameter: i.diameterMm, length: i.lengthMm, jaw: i.jaw, note: i.note || '', head: i.head, apex: i.apex }));
+  S.nextId = Math.max(1, ...S.implants.map(i => i.id + 1));
+  S.notes = p.notes || ''; $('#notes').value = S.notes;
+  if (p.settings) { S.safety = p.settings.safetyMarginMm ?? S.safety; $('#safety').value = S.safety; }
+  S.sel = -1; lastSnap = snapshot(); refreshUI(); redraw();
+}
+function download(name, data, type) {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function baseName() { const m = S.vol.meta; const who = $('#inclName').checked && m.patient ? m.patient.replace(/[^\w]+/g, '_') + '_' : ''; return `implant-plan_${who}${new Date().toISOString().slice(0, 10)}`; }
+const needVol = fn => () => { if (!S.vol) return flash('Open a scan first'); fn(); };
+$('#btnJSON').onclick = needVol(() => download(baseName() + '.json', JSON.stringify(buildPlan(true), null, 1), 'application/json'));
+$('#btnCSV').onclick = needVol(() => {
+  const rows = [['tooth', 'system', 'diameter_mm', 'length_mm', 'nerve_clearance_mm', 'nearest_implant_mm', 'angle_from_vertical_deg', 'head_L', 'head_P', 'head_S', 'apex_L', 'apex_P', 'apex_S', 'note']];
+  for (const im of buildPlan(true).implants) rows.push([im.tooth, im.system, im.diameterMm, im.lengthMm, im.nerveClearanceMm ?? '', im.nearestImplantGapMm ?? '', im.angleFromVerticalDeg, ...im.head_lps, ...im.apex_lps, im.note || '']);
+  download(baseName() + '.csv', rows.map(r => r.map(x => /[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x).join(',')).join('\n'), 'text/csv');
+});
+$('#btnLoadPlan').onclick = needVol(() => $('#inPlan').click());
+$('#inPlan').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { applyPlan(JSON.parse(await f.text())); changed(); flash('Plan loaded'); } catch (err) { alert('Could not load plan: ' + err.message); } };
+
+// STL (binary), LPS coordinates
+function stlFromTris(tris, name) {
+  const buf = new ArrayBuffer(84 + tris.length * 50), dv = new DataView(buf);
+  const hdr = ('OpenCBCT ' + name + ' LPS mm').slice(0, 79); for (let i = 0; i < hdr.length; i++) dv.setUint8(i, hdr.charCodeAt(i));
+  dv.setUint32(80, tris.length, true); let o = 84;
+  for (const [a, b, c] of tris) {
+    const n = unit(cross(sub(b, a), sub(c, a)));
+    for (const v of [n, a, b, c]) { dv.setFloat32(o, v[0], true); dv.setFloat32(o + 4, v[1], true); dv.setFloat32(o + 8, v[2], true); o += 12; }
+    o += 2;
+  }
+  return new Blob([buf], { type: 'model/stl' });
+}
+function orthoBasis(d) { const a = Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]; const u = unit(cross(d, a)); return [u, cross(d, u)]; }
+function implantTris(im) {
+  const d = implDir(im), [u, w] = orthoBasis(d), seg = 32, rings = [];
+  const ts = [0, im.length * 0.55, im.length * 0.8, im.length];
+  for (const t of ts) { const r = radiusAt(im, t), c = add(im.head, mul(d, t)), ring = [];
+    for (let k = 0; k < seg; k++) { const a = 2 * Math.PI * k / seg; ring.push(toLPS(add(c, add(mul(u, Math.cos(a) * r), mul(w, Math.sin(a) * r))))); } rings.push(ring); }
+  const tris = [];
+  for (let s = 0; s < rings.length - 1; s++) for (let k = 0; k < seg; k++) { const a = rings[s][k], b = rings[s][(k + 1) % seg], c = rings[s + 1][k], e = rings[s + 1][(k + 1) % seg]; tris.push([a, c, b], [b, c, e]); }
+  const hc = toLPS(im.head), ac = toLPS(im.apex);
+  for (let k = 0; k < seg; k++) { tris.push([hc, rings[0][k], rings[0][(k + 1) % seg]]); tris.push([ac, rings[rings.length - 1][(k + 1) % seg], rings[rings.length - 1][k]]); }
+  return tris;
+}
+function nerveTris(nv) {
+  const tris = [], seg = 12; let prev = null;
+  for (let i = 0; i < nv.pts.length; i++) {
+    const a = nv.pts[Math.max(0, i - 1)], b = nv.pts[Math.min(nv.pts.length - 1, i + 1)]; const d = unit(sub(b, a)); const [u, w] = orthoBasis(d);
+    const ring = []; for (let k = 0; k < seg; k++) { const t = 2 * Math.PI * k / seg; ring.push(toLPS(add(nv.pts[i], add(mul(u, Math.cos(t) * nv.r), mul(w, Math.sin(t) * nv.r))))); }
+    if (prev) for (let k = 0; k < seg; k++) { const p0 = prev[k], p1 = prev[(k + 1) % seg], q0 = ring[k], q1 = ring[(k + 1) % seg]; tris.push([p0, q0, p1], [p1, q0, q1]); }
+    prev = ring;
+  }
+  return tris;
+}
+$('#btnSTL').onclick = needVol(() => {
+  if (!S.implants.length && !S.nerves.length) return flash('Nothing to export yet');
+  if (S.implants.length) download(baseName() + '_implants.stl', stlFromTris(S.implants.flatMap(implantTris), 'implants'));
+  if (S.nerves.length) setTimeout(() => download(baseName() + '_nerves.stl', stlFromTris(S.nerves.filter(n => n.pts.length > 1).flatMap(nerveTris), 'nerves')), 400);
+  flash('STL in DICOM patient (LPS) mm coordinates — lines up with the scan in 3D Slicer, Blender, Meshmixer');
+});
+function viewImage(v) { renderView(v); return v.g ? v.canvas.toDataURL('image/png') : null; }
+$('#btnPNG').onclick = needVol(() => {
+  const vs = Object.values(VIEWS).filter(v => v.g); const W = 1600, H = 1100; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  const slots = { pano: [0, 0, W, 450], axial: [0, 455, 530, 645], cross: [535, 455, 530, 645], side: [1070, 455, 530, 645] };
+  for (const v of vs) { renderView(v); const s = slots[v.id]; const sc = Math.min(s[2] / v.canvas.width, s[3] / v.canvas.height); x.drawImage(v.canvas, s[0] + (s[2] - v.canvas.width * sc) / 2, s[1] + (s[3] - v.canvas.height * sc) / 2, v.canvas.width * sc, v.canvas.height * sc); }
+  x.fillStyle = '#ff9'; x.font = '16px sans-serif'; x.fillText('OpenCBCT Planner — planning aid, not for diagnosis', 10, H - 10);
+  c.toBlob(b => download(baseName() + '_views.png', b));
+});
+$('#btnReport').onclick = needVol(() => {
+  const plan = buildPlan(true), m = S.vol.meta, imgs = {};
+  const keep = S.sel;
+  for (const v of Object.values(VIEWS)) imgs[v.id] = viewImage(v);
+  // per-implant cross-sections
+  const per = [];
+  for (let i = 0; i < S.implants.length; i++) { selectImplant(i, true); per.push({ cross: viewImage(VIEWS.cross), pano: viewImage(VIEWS.pano) }); }
+  S.sel = keep; refreshUI(); redraw();
+  const rows = plan.implants.map((im, i) => `<tr><td>${escapeHtml(im.tooth || '')}</td><td>${escapeHtml(im.system)}</td><td>Ø${im.diameterMm} × ${im.lengthMm}</td>
+    <td class="${im.nerveClearanceMm != null && im.nerveClearanceMm < S.safety ? 'bad' : ''}">${im.nerveClearanceMm ?? '—'}</td><td>${im.nearestImplantGapMm ?? '—'}</td><td>${im.angleFromVerticalDeg}°</td>
+    <td class="mono">${im.head_lps.join(', ')}</td><td class="mono">${im.apex_lps.join(', ')}</td><td>${escapeHtml(im.note || '')}</td></tr>`).join('');
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Implant plan report</title><style>
+  body{font:12px/1.4 -apple-system,Segoe UI,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #bbb;padding:4px 6px;text-align:left}
+  th{background:#eee}.bad{background:#fdd;font-weight:bold}.mono{font-family:monospace;font-size:10px}img{max-width:100%;border:1px solid #888;background:#000}.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .disc{border:1px solid #c33;background:#fee;padding:6px 8px;margin:10px 0}.pi{display:grid;grid-template-columns:1fr 2fr;gap:6px;page-break-inside:avoid;margin-bottom:10px}@media print{.noprint{display:none}}</style></head><body>
+  <button class="noprint" onclick="print()">Print / Save as PDF</button>
+  <h1>Implant plan report</h1>
+  <div>${plan.study.patient ? 'Patient: <b>' + escapeHtml(plan.study.patient) + '</b> · ' : ''}Scan date: ${escapeHtml(m.date || '—')} · Report: ${new Date().toLocaleString()} · ${escapeHtml(m.maker || '')}</div>
+  <div class="disc"><b>Planning aid only — not a medical device.</b> Generated by OpenCBCT Planner (open source). Implant shapes are simplified; library dimensions must be verified against the manufacturer's catalog. Nerve position is as traced by the user. Verify all measurements on the original scan and in cleared planning software before surgery or guide fabrication.</div>
+  <h2>Implants</h2><table><tr><th>Tooth</th><th>System</th><th>Size (mm)</th><th>Nerve clearance (mm)</th><th>Nearest implant (mm)</th><th>Angle</th><th>Platform (LPS mm)</th><th>Apex (LPS mm)</th><th>Note</th></tr>${rows || '<tr><td colspan=9>No implants planned</td></tr>'}</table>
+  <div>Safety margin used: ${S.safety} mm to nerve · ≥3 mm between implants (rule of thumb). Nerves traced: ${S.nerves.length}.</div>
+  ${S.notes ? `<h2>Notes</h2><p>${escapeHtml(S.notes).replace(/\n/g, '<br>')}</p>` : ''}
+  <h2>Overview</h2>${imgs.pano ? `<img src="${imgs.pano}">` : ''}<div class="grid">${['axial', 'cross', 'side'].map(k => imgs[k] ? `<img src="${imgs[k]}">` : '').join('')}</div>
+  ${per.length ? '<h2>Per implant</h2>' + per.map((p, i) => `<div><b>${escapeHtml(plan.implants[i].tooth ? '#' + plan.implants[i].tooth : 'Implant ' + plan.implants[i].id)}</b> — ${escapeHtml(plan.implants[i].system)} Ø${plan.implants[i].diameterMm} × ${plan.implants[i].lengthMm} mm</div><div class="pi"><img src="${p.cross}"><img src="${p.pano}"></div>`).join('') : ''}
+  <p style="color:#666">Coordinates: DICOM patient system (LPS, mm). Study UID ${escapeHtml(m.study || '')}.</p></body></html>`;
+  const w = window.open('', '_blank'); if (!w) { download(baseName() + '_report.html', html, 'text/html'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+});
+
+/* expose for testing */
+window.OCP = { S, VIEWS, parseDicom, extractFrames, buildVolume, setVolume, makeDemo, rebuildArch, implStats, addImplant, buildPlan, loadFileList, redraw, changed };
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

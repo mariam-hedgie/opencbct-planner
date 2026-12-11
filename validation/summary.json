@@ -1,0 +1,210 @@
+{
+ "cases": 37,
+ "errors": [],
+ "loaded": 37,
+ "notLoaded": [],
+ "perVendor": {
+  "Kavo": {
+   "cases": 14,
+   "makers": [
+    "Imaging Sciences International 17-19DX",
+    "Imaging Sciences International 17-19"
+   ],
+   "ts": [
+    "Explicit VR LE"
+   ],
+   "bits": [
+    16
+   ],
+   "dims": [
+    "640×640×448",
+    "640×640×400"
+   ],
+   "voxelMm": [
+    "0.25/0.25/0.25"
+   ],
+   "fovMm": [
+    "160×160×112",
+    "160×160×100"
+   ],
+   "framesReadAll": true,
+   "problemFiles": 0,
+   "loadS_median": 0.5,
+   "loadS_range": "0.4–0.8",
+   "volumeMB_range": "328–367",
+   "downloadMB_median": 173,
+   "spacingVsHeaderMaxAbs": 0,
+   "isotropicAll": true,
+   "axialAll": true,
+   "warnings": [],
+   "greyLooksHU": 14,
+   "greyRange": "-1000–16730"
+  },
+  "Newtom": {
+   "cases": 9,
+   "makers": [
+    "NewTom NTVGMARK3"
+   ],
+   "ts": [
+    "Explicit VR LE"
+   ],
+   "bits": [
+    16
+   ],
+   "dims": [
+    "820×820×505",
+    "512×512×510"
+   ],
+   "voxelMm": [
+    "0.15/0.15/0.15",
+    "0.3/0.3/0.3"
+   ],
+   "fovMm": [
+    "123×123×76",
+    "153×153×153"
+   ],
+   "framesReadAll": true,
+   "problemFiles": 0,
+   "loadS_median": 1.1,
+   "loadS_range": "0.5–1.4",
+   "volumeMB_range": "267–679",
+   "downloadMB_median": 383,
+   "spacingVsHeaderMaxAbs": 0,
+   "isotropicAll": true,
+   "axialAll": true,
+   "warnings": [],
+   "greyLooksHU": 9,
+   "greyRange": "-1000–15383"
+  },
+  "Meyer": {
+   "cases": 14,
+   "makers": [
+    "MEYER SS-X9010DPro-3DE"
+   ],
+   "ts": [
+    "Explicit VR LE"
+   ],
+   "bits": [
+    16
+   ],
+   "dims": [
+    "480×480×320"
+   ],
+   "voxelMm": [
+    "0.2658/0.2658/0.2515"
+   ],
+   "fovMm": [
+    "127×127×80"
+   ],
+   "framesReadAll": true,
+   "problemFiles": 0,
+   "loadS_median": 0.3,
+   "loadS_range": "0.2–0.3",
+   "volumeMB_range": "147–147",
+   "downloadMB_median": 80,
+   "spacingVsHeaderMaxAbs": 0,
+   "isotropicAll": false,
+   "axialAll": true,
+   "warnings": [],
+   "greyLooksHU": 14,
+   "greyRange": "-1100–3899"
+  }
+ },
+ "slicerAgreement": {
+  "sites": 58,
+  "maxRoundTripErrMm": 3.55e-15,
+  "correct_insideVolumePct": 100,
+  "correct_onBonePct": 86.2,
+  "correct_onBone10Pct": 98.3,
+  "paired_correctMoreBonePct": 100,
+  "correct_boneFracMedian": 0.369,
+  "wrongConvention_insideVolumePct": 32.8,
+  "wrongConvention_onBonePct": 3.4,
+  "wrongConvention_boneFracMedian": 0,
+  "perVendor": {
+   "Kavo": {
+    "sites": 32,
+    "onBonePct": 90.6,
+    "wrongOnBonePct": 0
+   },
+   "Newtom": {
+    "sites": 11,
+    "onBonePct": 81.8,
+    "wrongOnBonePct": 18.2
+   },
+   "Meyer": {
+    "sites": 15,
+    "onBonePct": 80,
+    "wrongOnBonePct": 0
+   }
+  },
+  "perRegion": {
+   "max-ant": {
+    "sites": 11,
+    "onBonePct": 90.9
+   },
+   "mand-ant": {
+    "sites": 11,
+    "onBonePct": 90.9
+   },
+   "max-post": {
+    "sites": 12,
+    "onBonePct": 50
+   },
+   "mand-post": {
+    "sites": 24,
+    "onBonePct": 100
+   }
+  },
+  "offBone": [
+   {
+    "id": "K01",
+    "file": "K01_R02.mrk.json",
+    "boneFrac": 0.15,
+    "inside": 1
+   },
+   {
+    "id": "K02",
+    "file": "K02_R01(2).mrk.json",
+    "boneFrac": 0.197,
+    "inside": 1
+   },
+   {
+    "id": "K02",
+    "file": "K02_R03.mrk.json",
+    "boneFrac": 0.152,
+    "inside": 1
+   },
+   {
+    "id": "N03",
+    "file": "N03_R03.mrk.json",
+    "boneFrac": 0.161,
+    "inside": 1
+   },
+   {
+    "id": "N07",
+    "file": "N07_R03.mrk.json",
+    "boneFrac": 0.191,
+    "inside": 1
+   },
+   {
+    "id": "M45",
+    "file": "M45_R03(1).mrk.json",
+    "boneFrac": 0.128,
+    "inside": 1
+   },
+   {
+    "id": "M45",
+    "file": "M45_R03(2).mrk.json",
+    "boneFrac": 0.062,
+    "inside": 1
+   },
+   {
+    "id": "M49",
+    "file": "M49_R03.mrk.json",
+    "boneFrac": 0.108,
+    "inside": 1
+   }
+  ]
+ }
+}
