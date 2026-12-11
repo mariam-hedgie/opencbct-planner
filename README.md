@@ -68,7 +68,7 @@ The plan autosaves in the browser for each scan; the note under the tooth mascot
 **Save to folder** (Chrome / Edge): pick a folder once and the plan's `.json` file there is kept up to date as you work. After reopening the page, click **Reconnect folder** to allow it again. Safari and Firefox can't keep a folder in sync, so the button there downloads the plan file instead. The patient name goes into this file only if "Include patient name/ID in exports" is ticked.
 
 ### If the scan won't open
-Some scanners export *compressed* DICOM (JPEG 2000 / JPEG lossless). This version reads uncompressed and deflated DICOM. Re-export as "uncompressed" or "DICOM 3.0 standard". Support for compressed files is planned for v2.
+Compressed DICOM is supported: JPEG 2000 (including HTJ2K), JPEG-LS, JPEG Lossless, RLE, and 8-bit JPEG. The decoders are bundled inside `index.html`, so nothing is downloaded. Every lossless format is tested pixel-for-pixel against GDCM. Lossy files open with a warning. 12-bit lossy JPEG is not supported, and neither is color.
 
 ## Develop / test
 ```bash
@@ -83,7 +83,7 @@ Tested on 37 real dental CBCT scans from 3 scanner brands (KaVo, NewTom, Meyer):
 
 ## Roadmap
 See `AUDIT.md`:
-- v2: Tauri desktop installers, GitHub Pages site, compressed-DICOM codecs, 3D view, intraoral-scan STL import
+- v2: Tauri desktop installers, 3D view, intraoral-scan STL import
 - v3: guide sleeves, AI-assisted nerve and arch detection
 
 License: MIT · Credits: `CREDITS.md`
