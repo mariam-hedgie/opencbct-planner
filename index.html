@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- Privacy: this page may not make ANY network connection. Scans never leave the computer. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; form-action 'none'">
+<!-- Privacy: this page may not make ANY network connection (connect-src 'none'). Scans never leave the computer.
+     The one exception is a cookieless visit counter image, sent only from the official github.io site (see FEEDBACK block). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob: https://opencbct.goatcounter.com; connect-src 'none'; form-action 'none'">
 <title>OpenCBCT Planner</title>
 <!-- favicon:start -->
 <link rel="icon" type="image/png" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAChVBMVEUNEkMGEEMAACsYI1sNFjwAABoGDTMuRGsHGk86RmoNJmB3i6za5+9ld5QNKlwIPH8IR44FR5oGP4wmO2eltMfL5PQyU4oDUaAFetMAAAAAAC0fJk5QVndocpBYaog6TXMPGkUTG0YpMFUjK04MGEcAAC4CBzhOVHGvs8Hx9fm90OBldZGPkqS2uMTAx9GJnbc6THIFDTxQVHPQ8P7y+//////q6u2nrLiNkqKoqbXk5Of////x/P89UXcAACPg9f7J6vv3+/7+/f7+//73+Pnc7veBoLsYIkft9vzc8vz5/v/x8fHf3+DU1NbIx8menaJ2dH9bWWZMTF0PEi4EBST1/P/t8PK6urx/fYdQTWE3NEsrJz8nJDkkIjciHjorJUomIUQiHD4kLEgDCTHAxtFzdIImIz8yLFEwKVEpI0ckHkEuLECSlZ42M00tJ00oI0YiHD1SZoUAACCLjZ7NztV7fpEmJEguKE0oIkUfGjpfXWn4+PmKiZQlIT0dGDUuJj9RZ4gAAAv29vi+yNQuLkomID4gGzo8OUyqqrClpa6trbS1tbqUkZjJvsYwQWkAAADt8vZyg5ujobK2qrWlpa3c3N77+vvPztLp6ez//v3HztoGE0KwwdIWOnNGcqGXqcLL0Nvl5urDyNGsuMrNz9qyvMtmh6YeWZIEK3MEEEnBz9xXbJBMZIxPfakeW5QbWpUrUoUiUocQZrIZPHkXUoowZ5ppjbEvSYADUaYERY40QWYIIl58kbHg5+xtfpkNMmYAOYAERI0ESJwCPo0qRHKqtMTT6vg1VowDUaAFfdbn6O2Bor/J092vzOC9w881PFMbGjE6QlWJmKm5zN9DYY7///8HN4FjRIHzAAAAynRSTlMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABRuweHetWVLc3pNECuy+f7+9/L7/fK0K839/f79/f7+/f3+wBr+/f3+/f39/nL9/f39/f39/f39/b8Q/f39/f39/f39/f39/dMb/f39/f39/f39/f39/dkg/f39/f39/f3+/f39/c0V/f79/f39/v7+/f39nwP+/v39/f7+/f7+/nj+/v7+/v7+/v7+/v7VS/X19PX09PX19fX19PX19t5AQEBAQEBAQEBAQEBAQEBBhWe3JQAAAQRJREFUGNNjYJCSlpGVk1dQVFJWUWVkYmZQU9c4pal1WltHV0/fwJCFlcHojLGJqZm5haWVtc1ZWzs2hnP2Do6mpqZOptbOLq5u7uwMHp5ezt4+vr5+/gGBQeeDQxhCw8IjIqOiY2Lj4hMSLyQlM6SkpqVnZGZl5+Tm5RdcLCxiKC4pLSuvqKyqrqmtq7/U0MjQZNrc0trW3tHZ1d3Te7mvn8F0wsRJk6dMnTZ9hunMWVdmczBcnTN33vwFCxctXrJ02fJrK1YyrFq9Zu269Rs2btq8Zeu27Tt2MuzavWfvvv0HDh46fOToseMnTjJwcnHz8PLxCwgKCYuIiolLMEiiAQwBABlRXyMDJXuGAAAAAElFTkSuQmCC">
@@ -184,6 +185,13 @@ kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-s
   </div>
 
   <div class="sec">
+    <h2>Help &amp; feedback</h2>
+    <div class="row"><button id="fbMail">Report a problem / feedback</button></div>
+    <div class="row"><button id="fbIssue">Open GitHub issue</button><button id="fbLog">View log</button></div>
+    <div class="small">You see the report before anything is sent. Patient info never goes.</div>
+  </div>
+
+  <div class="sec">
     <details><summary>Implant library (editable)</summary>
       <div class="small">Dimensions are a convenience list — <b>verify against the current Osstem catalog</b>. Any diameter/length can also be typed per implant. Osstem is a trademark of Osstem Implant Co.; this project is not affiliated.</div>
       <textarea id="libText"></textarea>
@@ -221,6 +229,181 @@ kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-s
 <div id="drop">Drop DICOM folder, files or ZIP</div>
 <div id="progress"><div id="progTxt">Loading…</div><div class="bar"><div id="progBar"></div></div></div>
 
+<div id="fbModal" role="dialog" aria-modal="true" aria-labelledby="fbTitle"><div class="box">
+  <h3 id="fbTitle">Report a problem or send feedback</h3>
+  <div id="fbIntro">
+    <p><b>Your scan stays on this computer.</b> The report is anonymized: app version, browser, scan format and size, error messages and the steps you took.</p>
+    <p>No images, patient names, IDs, dates, file names or plan positions.</p>
+    <p id="fbPub" class="pub">GitHub issues are public. Don't add screenshots of patient scans.</p>
+  </div>
+  <details><summary>See / edit the report</summary><textarea id="fbText" spellcheck="false"></textarea></details>
+  <div class="acts"><button id="fbClear">Clear log</button><button id="fbCancel">Cancel</button><button id="fbGo" class="primary">Open email</button></div>
+</div></div>
+<!-- FEEDBACK:START  Feedback, error reports and a local diagnostic log.
+     Nothing here sends anything by itself: reports leave the computer only when the user
+     clicks "Open GitHub issue" or "Email" in the pop-up, after seeing what is in them.
+     The only automatic request is the visit counter, and only on the github.io site (see ocpCount). -->
+<style>
+#fbModal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:40}
+#fbModal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;width:min(560px,92vw);max-height:88vh;overflow:auto}
+#fbModal h3{margin:0 0 8px;font-size:15px}
+#fbModal p{margin:6px 0}
+#fbModal ul{margin:4px 0 8px 18px;padding:0}
+#fbModal textarea{width:100%;height:220px;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--text);background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:6px}
+#fbModal .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+#fbModal .pub{color:var(--warn)}
+</style>
+<script id="feedback">
+'use strict';
+(() => {
+const OCP_BUILD = 'v2026-12-11';                    // bump when releasing
+const FB_EMAIL = 'mariamh1121@gmail.com';
+const FB_REPO = 'https://github.com/mariam-hedgie/opencbct-planner';
+const st = () => { try { return S; } catch (e) { return null; } };  // the app's global state (defined later)
+const t0 = Date.now(), LOG = [], MAXLOG = 200, scrubFiles = new Set();
+const ago = () => '+' + ((Date.now() - t0) / 1000).toFixed(1) + 's';
+function log(kind, msg) { LOG.push(ago() + ' ' + kind + ': ' + String(msg).slice(0, 600)); if (LOG.length > MAXLOG) LOG.shift(); }
+window.ocpLog = log;
+
+/* ---- errors (installed before the app script runs) ---- */
+window.addEventListener('error', e => log('error', (e.message || 'error') + (e.error && e.error.stack ? '\n    ' + e.error.stack.split('\n').slice(0, 6).join('\n    ') : '')));
+window.addEventListener('unhandledrejection', e => { const r = e.reason; log('error', 'unhandled promise: ' + (r && r.stack ? r.stack.split('\n').slice(0, 6).join('\n    ') : r)); });
+const _alert = window.alert.bind(window);
+window.alert = m => { log('alert', m); return _alert(m); };
+
+/* ---- local usage counts (localStorage only; sent only inside a report the user sends) ---- */
+const U = (() => { try { return JSON.parse(localStorage.getItem('ocp.usage')) || {}; } catch (e) { return {}; } })();
+function bump(k, n) { U[k] = (U[k] || 0) + (n || 1); try { localStorage.setItem('ocp.usage', JSON.stringify(U)); } catch (e) { } }
+if (!U.since) U.since = new Date().toISOString().slice(0, 7);  // month only
+bump('page opens');
+
+/* ---- hook the app once it has loaded (its functions are globals) ---- */
+document.addEventListener('DOMContentLoaded', () => {
+  const wrap = (name, fn) => { const o = window[name]; if (typeof o === 'function') window[name] = function () { try { fn.apply(this, arguments); } catch (e) { } return o.apply(this, arguments); }; };
+  wrap('loadFileList', files => {
+    const fs = [...(files || [])];
+    for (const f of fs) { if (f.name) scrubFiles.add(f.name); for (const p of String(f.webkitRelativePath || '').split('/')) if (p) scrubFiles.add(p); }
+    const ext = {}; for (const f of fs) { const m = /\.([a-z0-9]{1,5})$/i.exec(f.name || ''); const k = m ? m[1].toLowerCase() : '(none)'; ext[k] = (ext[k] || 0) + 1; }
+    log('open', fs.length + ' files ' + JSON.stringify(ext));
+  });
+  wrap('setVolume', vol => {
+    const m = (vol && vol.meta) || {};
+    log('scan', `${m.modality || '?'} ${m.maker || ''} | ${m.ts || ''} (${m.tsUID || '?'}) | ${vol.nx}x${vol.ny}x${vol.nz} | voxel ${[vol.sx, vol.sy, vol.sz].map(v => +(+v).toFixed(3)).join('x')} mm | bits ${m.bitsStored || '?'}${m.lossy ? ' | lossy' : ''}${vol.synthetic || !m.tsUID ? ' | demo' : ''}`);
+    bump(m.tsUID ? 'scans opened' : 'demo/sample opened');
+  });
+  let last = { i: 0, n: 0, m: 0 };
+  const sync = () => setTimeout(() => { const A = st(); if (A) last = { i: A.implants.length, n: A.nerves.length, m: A.meas.length }; }, 0);
+  wrap('setVolume', sync); wrap('applyPlan', sync);  // a loaded or restored plan isn't new work
+  wrap('changed', () => setTimeout(() => {
+    const A = st(); if (!A) return;
+    const now = { i: A.implants.length, n: A.nerves.length, m: A.meas.length };
+    if (now.i > last.i) { bump('implants placed', now.i - last.i); log('action', 'implant placed'); }
+    if (now.n > last.n) bump('nerves traced', now.n - last.n);
+    if (now.m > last.m) bump('measurements', now.m - last.m);
+    last = now;
+  }, 0));
+  // buttons: log only the id / tool name, never button text (it can be dynamic)
+  const EXPORTS = { btnReport: 'export PDF report', btnJSON: 'export JSON', btnSTL: 'export STL', btnCSV: 'export CSV', btnPNG: 'export images', btnSleeves: 'export sleeves STL' };
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button'); if (!b) return;
+    const id = b.id || (b.dataset.tool ? 'tool:' + b.dataset.tool : ''); if (!id || /^fb/.test(id)) return;
+    log('click', id); if (EXPORTS[b.id]) bump(EXPORTS[b.id]);
+  }, true);
+  for (const id of ['fbMail', 'fbIssue']) { const b = document.getElementById(id); if (b) b.onclick = () => openReport(id === 'fbIssue' ? 'issue' : 'mail'); }
+  const lb = document.getElementById('fbLog'); if (lb) lb.onclick = () => openReport('log');
+});
+
+/* ---- build + scrub the report ---- */
+function scrub(text) {
+  let t = String(text);
+  const A = st(), m = A && A.vol && A.vol.meta || {};
+  t = t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]');
+  const real = !!m.tsUID;  // built-in demo/sample scans have no DICOM header and no patient
+  const secrets = [...(real ? [m.patient, m.patientId, m.date, m.study, m.series, m.desc] : []), A && A.notes, ...scrubFiles].map(x => String(x || '').trim()).filter(x => x.length >= 3);
+  if (real) for (const n of String(m.patient || '').split(/[\s^,]+/)) if (n.length >= 3 && !/^\d{1,5}$/.test(n)) secrets.push(n);
+  secrets.sort((a, b) => b.length - a.length);
+  for (const x of secrets) t = t.split(x).join('[hidden]').replace(new RegExp('(^|[^A-Za-z0-9])' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'gi'), '$1[hidden]');
+  t = t.replace(/(?:file|https?|blob):\/\/[^\s)'"]*\/([^\/\s)'"]+)/g, '$1');              // URLs and local paths → file name only (no user folder)
+  t = t.replace(/(?:[A-Za-z]:)?(?:[\\/][^\\/\s:'"]+){2,}/g, '[path]');                      // any other path
+  t = t.replace(/(?<![\d.])(?!1\.2\.840\.10008\.)\d+(?:\.\d+){4,}(?![\d.])/g, '[uid]');      // DICOM UIDs (standard transfer-syntax UIDs kept)
+  t = t.replace(/\b(19|20)\d{2}[-/.]?\d{2}[-/.]?\d{2}\b/g, '[date]');                       // dates
+  t = t.replace(/\b\d{6,}\b/g, '[number]');                                                   // IDs, phone numbers
+  t = t.replace(/[^\s"'()\[\]]+\.(dcm|ima|dicom|zip|stl|ply|json|jpg|png|txt)\b/gi, '[file].$1');
+  return t;
+}
+function report() {
+  const A = st();
+  const nav = navigator, lines = [];
+  lines.push('Browser: ' + nav.userAgent);
+  lines.push('Screen: ' + screen.width + 'x' + screen.height + ' @' + devicePixelRatio + ' | memory hint ' + (nav.deviceMemory || '?') + ' GB | cores ' + (nav.hardwareConcurrency || '?'));
+  lines.push('Running from: ' + (location.protocol === 'file:' ? 'downloaded file' : location.hostname));
+  if (A && A.vol) lines.push('Plan now: ' + A.implants.length + ' implants, ' + A.nerves.length + ' nerves, ' + A.meas.length + ' measurements, arch ' + (A.arch.ctrl.length ? 'yes' : 'no'));
+  else lines.push('Plan now: no scan open');
+  lines.push('', 'Log (most recent last):', ...(LOG.length ? LOG.slice(-80) : ['(empty)']));
+  const u = Object.entries(U).filter(([k]) => k !== 'since').map(([k, v]) => k + ' ' + (+v || 0)).join(', ');  // fixed labels + numbers only
+  return 'OpenCBCT Planner ' + OCP_BUILD + '\nUsage on this computer since ' + U.since + ': ' + (u || 'none') + '\n' + scrub(lines.join('\n'));
+}
+
+/* ---- pop-up ---- */
+let mode = 'mail';
+function openReport(m) {
+  mode = m;
+  const box = document.getElementById('fbModal'); if (!box) return;
+  box.querySelector('h3').textContent = m === 'issue' ? 'Open a GitHub issue' : m === 'log' ? 'Diagnostic log' : 'Report a problem or send feedback';
+  box.querySelector('#fbPub').style.display = m === 'issue' ? '' : 'none';
+  box.querySelector('#fbIntro').style.display = m === 'log' ? 'none' : '';
+  box.querySelector('#fbGo').textContent = m === 'issue' ? 'Open GitHub issue' : m === 'log' ? 'Copy' : 'Open email';
+  box.querySelector('#fbClear').style.display = m === 'log' ? '' : 'none';
+  box.querySelector('textarea').value = report();
+  box.querySelector('details').open = m === 'log';
+  box.style.display = 'flex';
+}
+function close() { document.getElementById('fbModal').style.display = 'none'; }
+async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { const ta = document.getElementById('fbText'); ta.select(); try { return document.execCommand('copy'); } catch (e2) { return false; } } }
+function fit(base, text, max) { // trim the report so the whole link stays under max characters
+  let t = text; while (t.length > 200 && (base + encodeURIComponent(t)).length > max) t = t.slice(0, Math.floor(t.length * 0.85));
+  return t === text ? t : t + '\n…(trimmed)';
+}
+async function go() {
+  const ta = document.getElementById('fbText');
+  const text = scrub(ta.value); ta.value = text;   // scrub again in case the user typed something identifying
+  if (mode === 'log') { flashMsg((await copy(text)) ? 'Log copied' : 'Select the text and copy it'); return; }
+  if (mode === 'issue') {
+    const base = FB_REPO + '/issues/new?template=report.yml&title=' + encodeURIComponent('[report] ') + '&version=' + encodeURIComponent(OCP_BUILD) + '&diagnostics=';
+    window.open(base + encodeURIComponent(fit(base, text, 7500)), '_blank', 'noopener');
+  } else {
+    const base = 'mailto:' + FB_EMAIL + '?subject=' + encodeURIComponent('OpenCBCT Planner feedback') + '&body=';
+    const body = '(Write your message here)\n\n\n---- Diagnostic report (anonymized) ----\n';
+    const short = fit(base + encodeURIComponent(body), text, 1900);
+    if (short !== text) await copy(text);
+    location.href = base + encodeURIComponent(body + short + (short !== text ? '\n(The full report is on your clipboard if you want to paste it.)' : ''));
+  }
+  close();
+}
+function flashMsg(m) { if (typeof window.flash === 'function') window.flash(m); }
+document.addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('fbModal'); if (!box) return;
+  box.querySelector('#fbGo').onclick = go;
+  box.querySelector('#fbCancel').onclick = close;
+  box.querySelector('#fbClear').onclick = () => { LOG.length = 0; box.querySelector('textarea').value = report(); };
+  box.onclick = e => { if (e.target === box) close(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && box.style.display === 'flex') close(); });
+});
+
+/* ---- visit counter: only on the official github.io site, never in a downloaded copy ----
+   One image request to GoatCounter (no cookies, no scan data): page path, referrer, screen size.
+   The page's network block (connect-src 'none') is unchanged; img-src allows this one host only.
+   Skipped if the browser asks not to be tracked (Do Not Track / Global Privacy Control). */
+(function ocpCount() {
+  if (location.hostname !== 'mariam-hedgie.github.io') return;
+  if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
+  let ref = ''; try { ref = document.referrer ? new URL(document.referrer).origin : ''; } catch (e) { }
+  const q = 'p=' + encodeURIComponent('/opencbct-planner/') + '&t=' + encodeURIComponent('OpenCBCT Planner') + '&r=' + encodeURIComponent(ref) + '&s=' + screen.width + '&rnd=' + Math.random().toString(36).slice(2);
+  const img = new Image(); img.referrerPolicy = 'no-referrer'; img.src = 'https://opencbct.goatcounter.com/count?' + q;
+})();
+})();
+</script>
+<!-- FEEDBACK:END -->
 <script>
 'use strict';
 /* =====================================================================

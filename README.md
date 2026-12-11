@@ -5,7 +5,7 @@ A free, open-source DICOM viewer and dental implant planner. It's **one file** (
 > **Not a medical device.** It's a planning and education aid. Verify every plan against the scan, and in cleared software, before surgery or surgical-guide fabrication.
 
 **Use it online:** https://mariam-hedgie.github.io/opencbct-planner/ · **Live demo with a real scan:** https://mariam-hedgie.github.io/opencbct-planner/#demo
-The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer.
+The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer. The online site counts visits anonymously; see [Privacy](#privacy).
 **Or offline:** download [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As) and double-click it. No install needed.
 
 ![OpenCBCT Planner: panoramic, axial, cross-section and sagittal views with two planned Osstem implants and both nerves traced](docs/img/overview.png)
@@ -97,6 +97,12 @@ The sample plan (`#demo`, **Sample plan** button) opens case **M01** from a publ
 > Feng L., Li Z., Gu Q., Wang Y., Yu X. *Adults' dental cone beam computed tomography images dataset for detecting and classifying missing teeth.* Science Data Bank, 2026. [doi:10.57760/sciencedb.26465](https://doi.org/10.57760/sciencedb.26465). Described in *Scientific Data* 13, 828 (2026). Licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Changes made for the demo, by `tools/make-demo-scan.mjs`: all DICOM header data removed (only the voxel grid's geometry is kept); cropped from 480×480 to 448×384 pixels per slice; downsampled 2× in every direction by averaging (0.27 × 0.27 × 0.25 mm → 0.53 × 0.53 × 0.50 mm voxels, 224×192×160); values clipped to −1000…3000 and rounded to 8-unit steps; then compressed into `demo/sample-scan-M01.js` (7.1 MB). The demo is therefore coarser than a real scan. The arch, nerve segment and implant in the sample plan were placed by us on this scan for illustration; they are not part of the dataset and are not a clinical plan. The file is loaded with a `<script>` tag, so the page still makes no network connections (`connect-src 'none'`).
+
+## Privacy
+- **Your scans never leave your computer.** The app is blocked from making network connections (`connect-src 'none'`). Images, patient details and plans stay in your browser.
+- **Visit counter (online site only).** When you open the app at mariam-hedgie.github.io, it requests one tiny image from [GoatCounter](https://www.goatcounter.com) so I can see how many people use the app. That request carries the page address, the site you came from, your screen width and your browser type, plus your IP address, as every web request does. GoatCounter uses no cookies and says it doesn't store IP addresses. It sends nothing about your scan or what you do in the app. It's skipped if your browser sends Do Not Track or Global Privacy Control, and any ad blocker stops it. The **downloaded `index.html` has no counter.**
+- **Feedback and error reports are sent only by you.** *Help & feedback → Report a problem / feedback* opens your email app, and *Open GitHub issue* opens a pre-filled issue. Both first show you the report and let you edit it. It contains the app version, browser, scan format and size (for example JPEG 2000, 512 slices, 0.2 mm voxels), error messages, recent steps, and simple counts such as "implants placed: 5". Before you see it, patient names, IDs, dates, DICOM UIDs, file and folder names and plan positions are removed. **GitHub issues are public**, so don't attach screenshots of patient scans.
+- The usage counts are stored in your browser (`localStorage`) and leave your computer only inside a report you send.
 
 ## Validation
 Tested on 37 real dental CBCT scans from 3 scanner brands (KaVo, NewTom, Meyer): 37/37 loaded, and coordinates agree with expert 3D Slicer annotations at 58/58 sites. See [VALIDATION.md](VALIDATION.md) for the method, results and limitations.
