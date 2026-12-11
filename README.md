@@ -43,7 +43,7 @@
 Many clinic viewers can show a CBCT, but they don't export the plan, and full planning suites are expensive. OpenCBCT Planner gives a dentist the core planning workflow for free:
 
 - **Nothing to install.** It's one HTML file. Open the website, or double-click the file offline.
-- **Private by design.** The page is blocked from making any network connection, so a scan you open stays on your computer.
+- **Private by design.** The page can't send data anywhere (`connect-src 'none'`), so a scan you open stays on your computer. The online site only loads one anonymous visit-counter image ([details](#privacy)).
 - **Open formats out.** PDF report, JSON plan, CSV, and STL models that line up with the scan in other software.
 
 ## Quick start
