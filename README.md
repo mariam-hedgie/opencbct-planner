@@ -75,8 +75,6 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 
 ## Features
 
-<img src="docs/img/implant-panel.png" width="280" align="right" alt="Implant panel with Osstem sizes, tilt controls, nerve clearance and automatic bone measurements">
-
 | | |
 |---|---|
 | **Viewing** | Panoramic along the arch, cross-sections (1, 3 or 5 at once), axial, coronal, sagittal, an implant-centred view, and **3D** |
@@ -90,9 +88,9 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 | **Cross-check** | Report worksheet to compare each value with DS Core or other clinic software |
 | **Saving** | Autosaves in the browser; optional live save to a folder (Chrome/Edge) |
 
-<br clear="right">
-
 ## How to plan an implant
+
+<img src="docs/img/implant-panel.png" width="240" align="right" alt="Implant panel with Osstem sizes, tilt controls, nerve clearance and automatic bone measurements">
 
 1. **Open the scan.** Click **Open folder…** and pick the CBCT export folder, or drag in a folder, files or a ZIP.
 2. **Draw the arch.** On the *axial* view, click 5–8 points along the middle of the jaw from one side to the other, then press <kbd>Enter</kbd>.
@@ -100,6 +98,8 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 4. **Place the implant.** Click where its top should go (the cross-section view works best). Drag the cyan (top) or pink (tip) handle to angle it, and pick the system, diameter and length.
 5. **Check it.** Watch the badge and the automatic bone values. The panel warns about a thin buccal wall, a narrow ridge, or an implant longer than the bone.
 6. **Export** the report and files ([below](#exports)).
+
+<br clear="right">
 
 <details>
 <summary><b>Measuring, crowns, 3D and intraoral scans</b></summary>
