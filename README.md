@@ -6,7 +6,7 @@ A free, open-source DICOM viewer and dental implant planner. It's **one file** (
 
 > **Not a medical device.** It's a planning and education aid. Verify every plan against the scan, and in cleared software, before surgery or surgical-guide fabrication.
 
-**Use it online:** https://mariam-hedgie.github.io/opencbct-planner/ · **Live demo with a real scan:** https://mariam-hedgie.github.io/opencbct-planner/#demo
+**Use it online:** https://mariam-hedgie.github.io/opencbct-planner/ (opens with a sample plan on a real, public scan; open your own scan to replace it)
 The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer.
 **Or offline:** download [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As) and double-click it. No install needed.
 
@@ -91,7 +91,7 @@ node tools/make-test-dicom.mjs test-dicom/explicit            # synthetic DICOM 
 node tools/make-test-dicom.mjs test-dicom/implicit implicit
 node tools/test-parser.mjs test-dicom/explicit                # parser + volume test against known geometry
 ```
-The built-in **demo jaw** button builds a synthetic mandible with a nerve canal and two edentulous gaps.
+The page opens with the **sample plan** on a real public scan (case M01). Add `#empty` to the address to start blank. If the `demo/` folder is missing (for example when only `index.html` was downloaded), the sample falls back to a synthetic mandible.
 
 ## Sample scan
 The sample plan (`#demo`, **Sample plan** button) opens case **M01** from a public dataset:
