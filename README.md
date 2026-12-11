@@ -4,12 +4,12 @@ A free, open-source DICOM viewer and dental implant planner. It's **one file** (
 
 > **Not a medical device.** It's a planning and education aid. Verify every plan against the scan, and in cleared software, before surgery or surgical-guide fabrication.
 
-**Use it online:** https://mariam-hedgie.github.io/opencbct-planner/
+**Use it online:** https://mariam-hedgie.github.io/opencbct-planner/ · **Live demo with a real scan:** https://mariam-hedgie.github.io/opencbct-planner/#demo
 The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer.
 **Or offline:** download [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As) and double-click it. No install needed.
 
 ![OpenCBCT Planner: panoramic, axial, cross-section and sagittal views with two planned Osstem implants and both nerves traced](docs/img/overview.png)
-<sub>The built-in sample plan on a synthetic jaw (no patient data): curved panoramic on top; axial with the arch curve, cross-section across the jaw, and sagittal below. Implants are blue, with green safety envelopes; nerves are yellow.</sub>
+<sub>An earlier sample plan on a synthetic jaw (no patient data): curved panoramic on top; axial with the arch curve, cross-section across the jaw, and sagittal below. Implants are blue, with green safety envelopes; nerves are yellow.</sub>
 
 <img src="docs/img/implant-panel.png" width="300" align="right" alt="Implant panel: Osstem system, diameter and length, tilt and depth controls, live nerve and neighbor clearance, free exports">
 
@@ -45,17 +45,17 @@ cd opencbct-planner
 
 | Option | What you get | How |
 |---|---|---|
-| **A. Sample plan** (fastest) | A synthetic jaw with arch, both nerves and two implants already planned | Click **Sample plan**, or serve the folder and open `/#demo` (see below) |
+| **A. Sample plan** (fastest) | A real, public CBCT (missing lower-left molar) with the arch, the left nerve canal and one implant already planned. It ships in `demo/` (7 MB); see [Sample scan](#sample-scan) | Click **Sample plan**, or open `index.html#demo` |
 | **B. Synthetic DICOM scan** | A real DICOM series (90 slices) with known bone and nerve positions | `node tools/make-test-dicom.mjs sample-dicom`, then **Open folder…** → `sample-dicom` |
 | **C. A real dental CBCT** | An anonymized patient scan plus expert missing-tooth markings (public dataset, CC BY 4.0) | `node tools/fetch-sample-case.mjs M01`: about 80 MB, takes about a minute. Then **Open folder…** → `sample-cbct-M01`. Use `K01` for KaVo (~180 MB) or `N01` for NewTom (~360 MB). |
 
-Options B and C need [Node.js](https://nodejs.org) 18 or newer. To open the sample plan straight from a link, serve the folder:
+Options B and C need [Node.js](https://nodejs.org) 18 or newer. If you downloaded only `index.html`, **Sample plan** falls back to a synthetic jaw; the real scan needs the `demo/` folder next to it. You can also serve the folder:
 ```bash
 python3 -m http.server 8000
 ```
 Then visit http://localhost:8000/#demo
 
-**Try this:** in the sample plan's cross-section view, drag the body of implant #44 down toward the yellow nerve. Within 2 mm the badge turns orange (CHECK), and when they overlap it turns red (CONFLICT). Drag the cyan or pink handles to change its angle instead.
+**Try this:** in the sample plan's cross-section view, drag the body of implant #36 down toward the yellow nerve. Within 2 mm the badge turns orange (CHECK), and when they overlap it turns red (CONFLICT). Drag the cyan or pink handles to change its angle instead.
 
 ## Use it
 1. Open the site above, or double-click your downloaded `index.html`. Click **Sample plan** to see a finished example. Chrome or Edge is recommended; Safari works too.
@@ -90,6 +90,13 @@ node tools/make-test-dicom.mjs test-dicom/implicit implicit
 node tools/test-parser.mjs test-dicom/explicit                # parser + volume test against known geometry
 ```
 The built-in **demo jaw** button builds a synthetic mandible with a nerve canal and two edentulous gaps.
+
+## Sample scan
+The sample plan (`#demo`, **Sample plan** button) opens case **M01** from a public dataset:
+
+> Feng L., Li Z., Gu Q., Wang Y., Yu X. *Adults' dental cone beam computed tomography images dataset for detecting and classifying missing teeth.* Science Data Bank, 2026. [doi:10.57760/sciencedb.26465](https://doi.org/10.57760/sciencedb.26465). Described in *Scientific Data* 13, 828 (2026). Licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Changes made for the demo, by `tools/make-demo-scan.mjs`: all DICOM header data removed (only the voxel grid's geometry is kept); cropped from 480×480 to 448×384 pixels per slice; downsampled 2× in every direction by averaging (0.27 × 0.27 × 0.25 mm → 0.53 × 0.53 × 0.50 mm voxels, 224×192×160); values clipped to −1000…3000 and rounded to 8-unit steps; then compressed into `demo/sample-scan-M01.js` (7.1 MB). The demo is therefore coarser than a real scan. The arch, nerve segment and implant in the sample plan were placed by us on this scan for illustration; they are not part of the dataset and are not a clinical plan. The file is loaded with a `<script>` tag, so the page still makes no network connections (`connect-src 'none'`).
 
 ## Validation
 Tested on 37 real dental CBCT scans from 3 scanner brands (KaVo, NewTom, Meyer): 37/37 loaded, and coordinates agree with expert 3D Slicer annotations at 58/58 sites. See [VALIDATION.md](VALIDATION.md) for the method, results and limitations.

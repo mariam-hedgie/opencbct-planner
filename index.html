@@ -2418,8 +2418,40 @@ function onSideKind() {
   VIEWS.side.sig = null; redraw();
 }
 
-/* ---------- sample plan: open index.html#demo ---------- */
-function loadSamplePlan() {
+/* ---------- sample plan: open index.html#demo ----------
+   Uses a real, public CBCT shipped next to this file (demo/sample-scan-M01.js). It is loaded with a
+   <script> tag, not fetch, so the security policy (connect-src 'none') stays as it is and it works offline.
+   Without that file it falls back to the synthetic jaw. */
+const SAMPLE_CREDIT = 'Public sample scan: case M01 from Feng L. et al., "Adults\' dental CBCT images dataset for detecting and classifying missing teeth", Science Data Bank 2026, doi:10.57760/sciencedb.26465, CC BY 4.0. Changed for this demo: header data removed, cropped, downsampled 2× (0.27 → 0.53 mm voxels) and HU rounded to 8-unit steps, so it is coarser than a real scan.';
+function loadSampleScript() {
+  if (window.OCP_SAMPLE_SCAN) return Promise.resolve(window.OCP_SAMPLE_SCAN);
+  return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'demo/sample-scan-M01.js';
+    s.onload = () => window.OCP_SAMPLE_SCAN ? ok(window.OCP_SAMPLE_SCAN) : fail(new Error('empty')); s.onerror = () => fail(new Error('missing')); document.head.appendChild(s); });
+}
+async function decodeSampleScan(o) {
+  const bin = atob(o.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const raw = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const n = o.nx * o.ny * o.nz, data = new Int16Array(n); let q = 0; // low bytes, then high bytes, of per-row deltas
+  for (let i = 0; i < n; i++) { let d = raw[i] | (raw[n + i] << 8); if (d & 0x8000) d -= 0x10000; q = i % o.nx ? q + d : d; data[i] = q * o.step + o.offset; }
+  return { nx: o.nx, ny: o.ny, nz: o.nz, sx: o.sx, sy: o.sy, sz: o.sz, data, origin: o.origin.slice(), rowDir: o.rowDir, colDir: o.colDir, normal: o.normal,
+    meta: { patient: 'PUBLIC SAMPLE (Feng et al. 2026, case M01)', patientId: 'sample-M01', date: '', study: 'sample-feng2026-M01', series: 'sample-M01', desc: 'CC BY 4.0, cropped + downsampled', modality: 'CT', maker: o.source.vendor, ts: 'demo file' } };
+}
+async function loadSamplePlan() {
+  let vol;
+  try { vol = await decodeSampleScan(await loadSampleScript()); }
+  catch (e) { console.warn('Sample scan not available, using the synthetic jaw', e); return loadSyntheticPlan(); }
+  SERIES = []; $('#seriesSel').parentElement.style.display = 'none';
+  setVolume(vol, ['Sample plan on a real, anonymous scan with a missing lower-left molar: arch, left nerve canal (traced segment) and one Osstem implant. Drag the handles, change sizes, or export to try it. Not for clinical use.', SAMPLE_CREDIT]);
+  S.nerves = []; S.implants = []; S.nextId = 1; // ignore any autosaved demo plan
+  // coordinates in mm inside the volume, traced on this scan
+  S.arch.ctrl = [[25.6, 63.9], [31.4, 51.6], [39.6, 37.0], [54.2, 19.0], [64.9, 18.2], [74.5, 23.9], [87.6, 39.5], [98.3, 52.6]]; S.arch.z = 24; rebuildArch();
+  S.nerves.push({ name: 'Left IAN', r: 1.2, pts: [[86.8, 32.1, 13.6], [88.1, 34.9, 15.0], [91.3, 38.9, 14.9], [92.0, 45.3, 14.7], [93.9, 48.1, 15.8]] });
+  S.jaw = 'lower'; S.sel = -1; addImplant([86.0, 37.0, 28.5]);
+  const im = S.implants[0]; im.diameter = 4.0; im.length = 8.5; im.apex = add(im.head, [0, 0, -8.5]);
+  sideKind = 'sagittal'; $('#sideKind').value = 'sagittal';
+  selectImplant(0, true); changed();
+}
+function loadSyntheticPlan() {
   setVolume(makeDemo(), ['Sample plan on a synthetic jaw (no patient data): arch, both nerves and two Osstem implants. Drag the handles, change sizes, or export to try it.']);
   S.nerves = []; S.implants = []; S.nextId = 1; // ignore any autosaved demo plan
   const arc = t => { const a = t * Math.PI / 2 * 1.05; return [52 + 38 * Math.sin(a), 18 + 45 * (1 - Math.cos(a))]; };
@@ -2436,7 +2468,7 @@ function loadSamplePlan() {
   selectImplant(0, true); changed();
 }
 if (location.hash === '#demo') setTimeout(loadSamplePlan, 50);
-$('#btnSample').onclick = () => { showProgress('Building sample plan…', 0.3); setTimeout(() => { loadSamplePlan(); showProgress(null); }, 20); };
+$('#btnSample').onclick = () => { showProgress('Loading sample scan…', 0.3); setTimeout(async () => { await loadSamplePlan(); showProgress(null); }, 20); };
 
 /* expose for testing */
 window.OCP = { S, VIEWS, parseDicom, extractFrames, buildVolume, setVolume, makeDemo, rebuildArch, implStats, addImplant, buildPlan, loadFileList, redraw, changed, M, SAVE, autosave, useFolder, mascotUpdate };
