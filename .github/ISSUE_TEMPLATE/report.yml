@@ -1,0 +1,34 @@
+name: Report a problem or give feedback
+description: Something broke, a scan won't open, or you have an idea. Opened from the app's "Open GitHub issue" button, or here.
+title: "[report] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Never attach screenshots of a patient scan or paste patient names, IDs or dates.
+        Prefer email? Use **Report a problem / feedback** in the app (it emails the maintainer).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type
+      options: [Problem / error, Scan won't open, Idea / feedback, Question]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would you like?
+      placeholder: "I opened a Carestream scan and the axial view was blank…"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Filled in by the app. If you came here directly, write "unknown".
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic report (anonymized)
+      description: Filled in by the app's "Open GitHub issue" button. It contains no images or patient information. Check it before submitting.
+      render: text

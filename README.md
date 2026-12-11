@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/demo-live-brightgreen.svg)](https://mariam-hedgie.github.io/opencbct-planner/)
 ![Offline](https://img.shields.io/badge/works-offline-informational.svg)
-![No network](https://img.shields.io/badge/network-none-informational.svg)
+![Scans stay local](https://img.shields.io/badge/scans-stay%20local-informational.svg)
 ![Single file](https://img.shields.io/badge/install-none-informational.svg)
 
 [**Try it now**](https://mariam-hedgie.github.io/opencbct-planner/) · [Quick start](#quick-start) · [Features](#features) · [How to plan](#how-to-plan-an-implant) · [Report a bug](https://github.com/mariam-hedgie/opencbct-planner/issues)
@@ -131,10 +131,11 @@ Patient name and ID are left out of exports unless you tick "Include patient nam
 - Not supported: 12-bit lossy JPEG and color images
 
 ## Privacy
-
-- The page's security policy blocks every network connection (`connect-src 'none'`), so scans are never uploaded.
-- There is no account, tracking or analytics.
-- Decoders and the sample scan are bundled with the page, so nothing is downloaded at runtime.
+- **Your scans never leave your computer.** The app is blocked from making network connections (`connect-src 'none'`). Images, patient details and plans stay in your browser.
+- **Visit counter (online site only).** When you open the app at mariam-hedgie.github.io, it requests one tiny image from [GoatCounter](https://www.goatcounter.com) so I can see how many people use the app. That request carries the page address, the site you came from, your screen width and your browser type, plus your IP address, as every web request does. GoatCounter uses no cookies and says it doesn't store IP addresses. It sends nothing about your scan or what you do in the app. It's skipped if your browser sends Do Not Track or Global Privacy Control, and any ad blocker stops it. The **downloaded `index.html` has no counter.**
+- **Feedback and error reports are sent only by you.** *Help & feedback → Report a problem / feedback* opens your email app, and *Open GitHub issue* opens a pre-filled issue. Both first show you the report and let you edit it. It contains the app version, browser, scan format and size (for example JPEG 2000, 512 slices, 0.2 mm voxels), error messages, recent steps, and simple counts such as "implants placed: 5". Before you see it, patient names, IDs, dates, DICOM UIDs, file and folder names and plan positions are removed. **GitHub issues are public**, so don't attach screenshots of patient scans.
+- The usage counts are stored in your browser (`localStorage`) and leave your computer only inside a report you send.
+- There's no account, cookie or ad tracking. Decoders and the sample scan are bundled with the page, so nothing else is downloaded while you use it.
 
 ## Validation
 
