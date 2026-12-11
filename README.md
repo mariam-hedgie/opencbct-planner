@@ -8,8 +8,8 @@ A free, open-source DICOM viewer and dental implant planner. It's **one file** (
 The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer.
 **Or offline:** download [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As) and double-click it. No install needed.
 
-![OpenCBCT Planner: panoramic, axial, cross-section and sagittal views with two planned Osstem implants and both nerves traced](docs/img/overview.png)
-<sub>An earlier sample plan on a synthetic jaw (no patient data): curved panoramic on top; axial with the arch curve, cross-section across the jaw, and sagittal below. Implants are blue, with green safety envelopes; nerves are yellow.</sub>
+![OpenCBCT Planner: panoramic, axial, cross-section and sagittal views of a real public CBCT with one planned Osstem implant and the left nerve canal traced](docs/img/overview.png)
+<sub>The built-in sample plan on a real, public scan ([Feng et al. 2026, case M01](#sample-scan), CC BY 4.0, downsampled): curved panoramic on top; axial with the arch curve, cross-section across the jaw, and sagittal below. The implant is blue, with a green safety envelope; the nerve is yellow.</sub>
 
 <img src="docs/img/implant-panel.png" width="300" align="right" alt="Implant panel: Osstem system, diameter and length, tilt and depth controls, live nerve and neighbor clearance, free exports">
 
