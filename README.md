@@ -19,6 +19,14 @@ The page is blocked from all network connections (`connect-src 'none'`), so scan
 - Trace the **nerve canal**
 - Place **Osstem** implants (or any size) and drag them to angle them
 - See live **nerve clearance** and **implant spacing**, with OK / CHECK / CONFLICT badges
+- **Automatic bone check** for each implant: bone height to the nerve or border, ridge width at 1/3/5 mm, buccal/lingual wall thickness, with warnings
+- **Measuring tools**: distance (ruler), angle, curved length, density (grey value), area, notes; serial cross-sections (3 or 5 at a time) and an implant-centred view that rotates around the implant
+- **Osstem / Hiossen library** from the 2025-26 catalogs (TS III, TS IV, SS III, MS, ET III, ET IV) with a warning for sizes that aren't sold, plus implant lock and "parallel to" another implant
+- **Virtual crown** and "aim implant at crown" for prosthetic-driven planning
+- **3D view** of the jaw with implants, nerves, crowns and sleeves
+- **Intraoral scan** (STL/PLY) import with point-pair alignment refined automatically on the tooth surfaces (ICP), shown in 3D and as an outline on the slices
+- **Guide sleeves** exported as STL, in CBCT coordinates and in the intraoral scan's own coordinates, ready for guide-design software
+- **DS Core cross-check** worksheet in the report to compare each value with the clinic's software
 - Export for free: **PDF report**, **JSON** plan, **CSV**, **STL** (lines up with the scan in 3D Slicer or Blender), PNG
 
 <br clear="right">
@@ -55,11 +63,16 @@ Then visit http://localhost:8000/#demo
 3. **Draw arch**: click 5–8 points along the middle of the jaw on the *axial* view, from one side to the other. Press Enter when done.
 4. **Trace nerve**: click along the canal on the *panoramic* and *cross-section* views.
 5. **Place implant**: click where the implant's platform should go (the cross-section view is best). Drag the cyan (head) or pink (apex) handles to angle it, or use the tilt and depth buttons. Pick the Osstem system, diameter and length.
-6. Watch the badges: **OK**, **CHECK** (closer than the safety margin to the nerve, or less than 3 mm to the next implant) or **CONFLICT**.
+6. Watch the badges: **OK**, **CHECK** (closer than the safety margin to the nerve, or less than 3 mm to the next implant) or **CONFLICT**. The implant panel also shows the automatic bone values and warns about a thin buccal wall, a ridge too narrow for the diameter, or an implant longer than the bone.
+   - Measure with the **Distance, Angle, Curve, Density, Area, Note** buttons (keys R, G, P, D, O, T). Measurements are listed under the buttons; click "show" to jump back to one.
+   - **Virtual crown**: in the implant panel click *Add virtual crown*, drag it into place, then *Aim implant at crown*.
+   - **3D**: choose *3D* in the lower-right view. Drag to rotate, Shift-drag to pan, scroll to zoom.
+   - **Intraoral scan**: *Import intraoral scan*, then *Align (pick points)*: click a spot on the pink scan, then the same spot on the CBCT, 3 or more times (cusp tips work well), and *Finish*. The fit is refined automatically and its error (RMS) is shown.
 7. **Export**:
    - Report/PDF (print → Save as PDF)
    - `.json`, the full plan, which can be loaded back in
    - `.csv`
+   - Guide sleeves `.stl` (under *Guide sleeves*: set the sleeve size and offset of your guided kit first). The surgical guide itself is designed in guide software (for example Blue Sky Plan, exocad, or the free BDENTAL add-on for Blender) on the intraoral scan, using these sleeves.
    - `.stl` of the implants and nerves in DICOM patient coordinates (LPS mm), which line up with the scan in 3D Slicer or Blender
    - PNG images
 
@@ -83,7 +96,7 @@ Tested on 37 real dental CBCT scans from 3 scanner brands (KaVo, NewTom, Meyer):
 
 ## Roadmap
 See `AUDIT.md`:
-- v2: Tauri desktop installers, 3D view, intraoral-scan STL import
-- v3: guide sleeves, AI-assisted nerve and arch detection
+- Done: 3D view, intraoral-scan import and alignment, guide sleeves, bone metrics, measurement tools
+- Next: desktop installers, full guide-shell design, AI-assisted nerve and arch detection
 
 License: MIT · Credits: `CREDITS.md`

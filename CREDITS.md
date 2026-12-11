@@ -10,7 +10,14 @@ The ideas behind OpenCBCT Planner come from many projects. **No source code was 
 - **DWV, Weasis, Horos, InVesalius**: open-source viewers whose strengths and limitations shaped this design (see AUDIT.md).
 - **BDENTAL / ODent** (Blender add-ons): open-source guide design.
 
-Trademarks: Osstem, TS III, SS III and related names are trademarks of Osstem Implant Co., Ltd. This project is not affiliated with or endorsed by Osstem or Dentsply Sirona. Implant dimensions in the default library are a convenience and must be checked against the manufacturer's current catalog.
+Trademarks: Osstem, TS III, SS III and related names are trademarks of Osstem Implant Co., Ltd. This project is not affiliated with or endorsed by Osstem or Dentsply Sirona. Hiossen is a trademark of Hiossen Inc. Implant sizes in the default library come from the public catalogs below and must be checked against the catalog the clinic orders from; extra-short lengths and apex diameters are not published, so the taper is modeled from the published body taper.
+
+## Implant catalogs (sizes)
+- Osstem Europe Product Catalog 2025-26 v1.1: https://osstem.eu/wp-content/uploads/2025/08/2025-08-01_Product-Catalog_Europe-2025-26_v1.1_Web.pdf
+- Hiossen Catalog 2026 v2.0: https://hiossen.com/wp-content/uploads/2026/07/Hiossen-Catalog-2026_PC26HPCLTR2.0.pdf
+
+## Algorithms
+- 3D surface: naive surface nets (Gibson 1998). Alignment: Horn's closed-form quaternion method (1987) and iterative closest point (Besl & McKay 1992). Triangle picking: Möller–Trumbore. All implemented from the papers.
 
 ## Bundled code (compressed DICOM)
 These are bundled in `index.html` by `tools/vendor-codecs.mjs`. The license texts are in `vendor/licenses/`.
