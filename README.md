@@ -63,7 +63,9 @@ Then visit http://localhost:8000/#demo
    - `.stl` of the implants and nerves in DICOM patient coordinates (LPS mm), which line up with the scan in 3D Slicer or Blender
    - PNG images
 
-The plan autosaves in the browser for each scan.
+The plan autosaves in the browser for each scan; the note under the tooth mascot shows when it last saved. <kbd>Ctrl/⌘</kbd>+<kbd>S</kbd> saves right away.
+
+**Save to folder** (Chrome / Edge): pick a folder once and the plan's `.json` file there is kept up to date as you work. After reopening the page, click **Reconnect folder** to allow it again. Safari and Firefox can't keep a folder in sync, so the button there downloads the plan file instead. The patient name goes into this file only if "Include patient name/ID in exports" is ticked.
 
 ### If the scan won't open
 Some scanners export *compressed* DICOM (JPEG 2000 / JPEG lossless). This version reads uncompressed and deflated DICOM. Re-export as "uncompressed" or "DICOM 3.0 standard". Support for compressed files is planned for v2.
