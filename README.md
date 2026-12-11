@@ -8,8 +8,49 @@ A free, open-source DICOM viewer and dental implant planner. It's **one file** (
 The page is blocked from all network connections (`connect-src 'none'`), so scans you open there stay on your computer.
 **Or offline:** download [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As) and double-click it. No install needed.
 
+![OpenCBCT Planner: panoramic, axial, cross-section and sagittal views with two planned Osstem implants and both nerves traced](docs/img/overview.png)
+<sub>The built-in sample plan on a synthetic jaw (no patient data): curved panoramic on top; axial with the arch curve, cross-section across the jaw, and sagittal below. Implants are blue, with green safety envelopes; nerves are yellow.</sub>
+
+<img src="docs/img/implant-panel.png" width="300" align="right" alt="Implant panel: Osstem system, diameter and length, tilt and depth controls, live nerve and neighbor clearance, free exports">
+
+**What you can do**
+- Open CBCT DICOM from a folder, files or a ZIP, all on your own computer
+- Draw the arch to get a **panoramic** and **cross-sections** perpendicular to the jaw
+- Trace the **nerve canal**
+- Place **Osstem** implants (or any size) and drag them to angle them
+- See live **nerve clearance** and **implant spacing**, with OK / CHECK / CONFLICT badges
+- Export for free: **PDF report**, **JSON** plan, **CSV**, **STL** (lines up with the scan in 3D Slicer or Blender), PNG
+
+<br clear="right">
+
+## Run it locally (with sample data)
+
+**1. Get the code**
+```bash
+git clone https://github.com/mariam-hedgie/opencbct-planner.git
+cd opencbct-planner
+```
+
+**2. Open it.** Double-click `index.html`. Nothing to install, and it works offline.
+
+**3. Pick some sample data**
+
+| Option | What you get | How |
+|---|---|---|
+| **A. Sample plan** (fastest) | A synthetic jaw with arch, both nerves and two implants already planned | Click **Sample plan**, or serve the folder and open `/#demo` (see below) |
+| **B. Synthetic DICOM scan** | A real DICOM series (90 slices) with known bone and nerve positions | `node tools/make-test-dicom.mjs sample-dicom`, then **Open folder…** → `sample-dicom` |
+| **C. A real dental CBCT** | An anonymized patient scan plus expert missing-tooth markings (public dataset, CC BY 4.0) | `node tools/fetch-sample-case.mjs M01`: about 80 MB, takes about a minute. Then **Open folder…** → `sample-cbct-M01`. Use `K01` for KaVo (~180 MB) or `N01` for NewTom (~360 MB). |
+
+Options B and C need [Node.js](https://nodejs.org) 18 or newer. To open the sample plan straight from a link, serve the folder:
+```bash
+python3 -m http.server 8000
+```
+Then visit http://localhost:8000/#demo
+
+**Try this:** in the sample plan, drag the pink apex handle of implant #44 toward the yellow nerve in the cross-section view. The badge turns orange (CHECK) and then red (CONFLICT).
+
 ## Use it
-1. Open the site above, or double-click your downloaded `index.html`. Chrome or Edge is recommended; Safari works too.
+1. Open the site above, or double-click your downloaded `index.html`. Click **Sample plan** to see a finished example. Chrome or Edge is recommended; Safari works too.
 2. **Open folder…** and pick the CBCT export folder. You can also drag in the folder, the files, or a ZIP.
 3. **Draw arch**: click 5–8 points along the middle of the jaw on the *axial* view, from one side to the other. Press Enter when done.
 4. **Trace nerve**: click along the canal on the *panoramic* and *cross-section* views.

@@ -65,7 +65,7 @@ kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-s
       <button class="primary" id="btnFolder">Open folder…</button>
       <button id="btnFiles">Open files / ZIP…</button>
     </div>
-    <div class="row"><button id="btnDemo">Try demo jaw (no patient data)</button></div>
+    <div class="row"><button id="btnDemo">Try demo jaw (no patient data)</button><button id="btnSample">Sample plan</button></div>
     <input type="file" id="inFolder" webkitdirectory multiple hidden>
     <input type="file" id="inFiles" multiple hidden>
     <div class="small">Or drag a folder / files / ZIP anywhere onto this window.</div>
@@ -1359,6 +1359,26 @@ $('#btnReport').onclick = needVol(() => {
   const w = window.open('', '_blank'); if (!w) { download(baseName() + '_report.html', html, 'text/html'); return; }
   w.document.open(); w.document.write(html); w.document.close();
 });
+
+/* ---------- sample plan: open index.html#demo ---------- */
+function loadSamplePlan() {
+  setVolume(makeDemo(), ['Sample plan on a synthetic jaw (no patient data): arch, both nerves and two Osstem implants. Drag the handles, change sizes, or export to try it.']);
+  S.nerves = []; S.implants = []; S.nextId = 1; // ignore any autosaved demo plan
+  const arc = t => { const a = t * Math.PI / 2 * 1.05; return [52 + 38 * Math.sin(a), 18 + 45 * (1 - Math.cos(a))]; };
+  S.arch.ctrl = []; for (let t = -1; t <= 1.001; t += 0.25) S.arch.ctrl.push(arc(t)); S.arch.z = 36; rebuildArch();
+  for (const side of [1, -1]) {
+    const pts = []; for (let t = 0.4; t <= 1.0001; t += 0.1) { const p = arc(side * t); pts.push([p[0], p[1], 20 + 2 * (1 - t)]); }
+    S.nerves.push({ name: side > 0 ? 'Left IAN' : 'Right IAN', r: 1.25, pts });
+  }
+  S.jaw = 'lower';
+  for (const t of [-0.45, 0.55]) { const p = arc(t); S.sel = -1; addImplant([p[0], p[1], 41]); }
+  S.implants[1].diameter = 4.5; S.implants[1].length = 8.5; S.implants[1].apex = add(S.implants[1].head, [0, 0, -8.5]);
+  rotateImplant(S.implants[0], localAxes(S.implants[0]).T, 6);
+  sideKind = 'sagittal'; $('#sideKind').value = 'sagittal';
+  selectImplant(0, true); changed();
+}
+if (location.hash === '#demo') setTimeout(loadSamplePlan, 50);
+$('#btnSample').onclick = () => { showProgress('Building sample plan…', 0.3); setTimeout(() => { loadSamplePlan(); showProgress(null); }, 20); };
 
 /* expose for testing */
 window.OCP = { S, VIEWS, parseDicom, extractFrames, buildVolume, setVolume, makeDemo, rebuildArch, implStats, addImplant, buildPlan, loadFileList, redraw, changed };

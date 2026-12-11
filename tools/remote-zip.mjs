@@ -35,9 +35,15 @@ export async function listZip(url, size) {
   }
   return ents;
 }
-// download a group of entries (assumed roughly contiguous) in one ranged request and extract them
+// download entries, one ranged request per contiguous run (entries far apart in the archive are fetched separately)
 export async function fetchEntries(url, ents) {
   ents = [...ents].sort((a, b) => a.lho - b.lho);
+  const groups = []; let g = [];
+  for (const e of ents) { const prev = g[g.length - 1]; if (prev && e.lho - (prev.lho + prev.csize) > 4e6) { groups.push(g); g = []; } g.push(e); }
+  if (g.length) groups.push(g);
+  const out = []; for (const grp of groups) out.push(...await fetchRun(url, grp)); return out;
+}
+async function fetchRun(url, ents) {
   const a = ents[0].lho, last = ents[ents.length - 1], b = last.lho + 30 + 1024 + last.csize;
   const buf = await range(url, a, b);
   return ents.map(e => {
