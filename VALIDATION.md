@@ -146,3 +146,6 @@ node tools/audit-dataset.mjs results.jsonl K01,K02,N01,M01   # streams cases fro
 node tools/summarize-audit.mjs results.jsonl                # tables above
 ```
 The first run downloads the archive's ~6 MB index and caches it next to the results file. Delete it afterwards along with anything else you don't need.
+
+## Automatic bone metrics on a real scan (2026-12-11)
+Checked on public case M01 (the `#demo` sample plan, lower-left first molar site). The first version picked the opposing upper molar as the crest (closed-mouth scan), used a bone level too low for this scanner (soft tissue counted as bone), and stopped the height at fatty marrow. Fixed by: walking up from inside the jaw to find the crest, setting the bone level halfway between the soft-tissue mean and a two-class Otsu split of non-air voxels (404 on M01), averaging over ±0.5 mm, and ending the height only at air (≥1 mm) or 8 mm without bone. Result at the M01 site: crest 0.9 mm above the platform, 29.3 mm of bone to the lower border, ridge width 13.1 / 14.1 mm at 1 / 3 mm, walls 5.4 mm buccal / 4.8 mm lingual, consistent with the cross-section. This is one site; the bone values are guides to check on the image, not measurements to rely on.

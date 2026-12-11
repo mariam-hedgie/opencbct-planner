@@ -815,7 +815,16 @@ function finishVolumeStats(vol) {
   const mt = cm[NB] / cw[NB], term = (a, b) => { const w = cw[b] - cw[a]; if (!w) return -1e300; const m = (cm[b] - cm[a]) / w; return w * (m - mt) ** 2; };
   let best = -Infinity, T = [1, 2, 3];
   for (let a = 1; a < NB - 2; a++) { const s0 = term(0, a); for (let b = a + 1; b < NB - 1; b++) { const s1 = s0 + term(a, b); for (let c = b + 1; c < NB; c++) { const sb = s1 + term(b, c) + term(c, NB); if (sb > best) { best = sb; T = [a, b, c]; } } } }
-  vol.otsu = T.map(t => lo + t * bw); vol.boneThr = vol.otsu[1];
+  vol.otsu = T.map(t => lo + t * bw);
+  // bone level: two-class Otsu on the non-air voxels splits soft tissue from bone; spongy bone often sits just
+  // below that split in CBCT, so use the midpoint between the soft-tissue mean and the split
+  const tis = samp.filter(x => x > vol.otsu[0]), tlo = tis[0], thi = tis[Math.floor(tis.length * 0.999)] || tlo + 1, tb = Math.max(1e-6, (thi - tlo) / NB), th = new Float64Array(NB);
+  for (const x of tis) th[Math.min(NB - 1, Math.max(0, Math.floor((x - tlo) / tb)))]++;
+  let tw = 0, tm = 0; for (let i = 0; i < NB; i++) { tw += th[i]; tm += th[i] * i; }
+  let w0 = 0, m0 = 0, bs = -1, ts = 1; for (let i = 0; i < NB - 1; i++) { w0 += th[i]; m0 += th[i] * i; const w1 = tw - w0; if (!w0 || !w1) continue; const s2 = w0 * w1 * (m0 / w0 - (tm - m0) / w1) ** 2; if (s2 > bs) { bs = s2; ts = i + 1; } }
+  let sw = 0, sm = 0; for (let i = 0; i < ts; i++) { sw += th[i]; sm += th[i] * (i + 0.5); }
+  const split = tlo + ts * tb, softMean = tlo + (sw ? sm / sw : ts / 2) * tb;
+  vol.boneThr = tis.length > 100 ? (softMean + split) / 2 : vol.otsu[1];
 }
 
 function setVolume(vol, warns) {
@@ -1493,24 +1502,32 @@ function implBone(im) {
   const c = BONE_CACHE.get(im.id); if (c && c.key === key) return c.val;
   const smp = makeSampler(S.vol), thr = S.boneThr, d = implDir(im), vol = S.vol;
   const inVol = p => p[0] >= 0 && p[1] >= 0 && p[2] >= 0 && p[0] <= vol.X && p[1] <= vol.Y && p[2] <= vol.Z;
-  const bone = p => inVol(p) && smp(p[0], p[1], p[2]) >= thr;
+  const e = 0.5; // average over a small cross (±0.5 mm) so single noisy voxels don't decide
+  const bone = p => inVol(p) && (smp(p[0], p[1], p[2]) * 2 + smp(p[0] + e, p[1], p[2]) + smp(p[0] - e, p[1], p[2]) + smp(p[0], p[1] + e, p[2]) + smp(p[0], p[1] - e, p[2]) + smp(p[0], p[1], p[2] + e) + smp(p[0], p[1], p[2] - e)) / 8 >= thr;
   const q = t => add(im.head, mul(d, t));
   const f = archFrameAt(im.head), N0 = f ? f.N : [0, 1, 0];
   let h = sub(N0, mul(d, dot(N0, d))); h = norm(h) > 1e-6 ? unit(h) : orthoBasis(d)[0]; // +h = buccal
   const st = 0.1;
-  // crest: first point along the axis (from 12 mm above the platform) that starts ≥0.5 mm of bone
-  let crestT = null;
-  for (let t = -12; t <= im.length; t += st) { let ok = true; for (let k = 0; k < 5; k++) if (!bone(q(t + k * st))) { ok = false; break; } if (ok) { crestT = t; break; } }
+  // crest: start 2 mm below the platform and walk up through bone (bridging marrow gaps ≤1 mm), so the
+  // search never jumps across the air gap to the opposing teeth; if that point isn't bone, walk down instead
+  let crestT = null; const t0 = Math.min(2, im.length / 2);
+  if (bone(q(t0))) { crestT = t0; let gs = null; for (let t = t0 - st; t >= -12; t -= st) { if (bone(q(t))) { crestT = t; gs = null; } else { if (gs == null) gs = t; if (gs - t > 1) break; } } }
+  else for (let t = t0; t <= im.length; t += st) { let ok = true; for (let k = 0; k < 5; k++) if (!bone(q(t + k * st))) { ok = false; break; } if (ok) { crestT = t; break; } }
   const res = { lines: [] };
   if (crestT == null) { res.noBone = true; BONE_CACHE.set(im.id, { key, val: res }); return res; }
-  // available height along the axis: to the nerve canal, or to where bone ends (≥2 mm without bone)
+  // available height along the axis: to the nerve canal, or to the last bone before air (≥1 mm, e.g. sinus or
+  // nasal floor) or before 8 mm with no bone (soft tissue under the jaw). Fatty marrow can look like soft tissue,
+  // so shorter gaps inside the jaw are bridged.
   const nearNerve = p => S.nerves.some(nv => { for (let s2 = 1; s2 < nv.pts.length; s2++) if (pointSegDist(p, nv.pts[s2 - 1], nv.pts[s2]) <= nv.r) return true; return false; });
-  let end = null, to = 'scan edge', gapStart = null;
+  const airLvl = vol.otsu ? vol.otsu[0] : thr - 600, isAir = p => smp(p[0], p[1], p[2]) < airLvl;
+  const border = im.jaw === 'upper' ? 'bone border (sinus/nasal floor?)' : 'bone border';
+  let end = null, to = 'scan edge', lastBone = crestT, airStart = null;
   for (let t = crestT; t <= crestT + 40; t += st) {
-    const p = q(t); if (!inVol(p)) { end = t; to = 'scan edge'; break; }
+    const p = q(t); if (!inVol(p)) { end = lastBone; to = 'scan edge'; break; }
     if (nearNerve(p)) { end = t; to = 'nerve canal'; break; }
-    if (!bone(p)) { if (gapStart == null) gapStart = t; if (t - gapStart >= 2) { end = gapStart; to = im.jaw === 'upper' ? 'bone border (sinus/nasal floor?)' : 'bone border'; break; } }
-    else gapStart = null;
+    if (bone(p)) { lastBone = t; airStart = null; continue; }
+    if (isAir(p)) { if (airStart == null) airStart = t; if (t - airStart >= 1) { end = lastBone; to = border; break; } } else airStart = null;
+    if (t - lastBone >= 8) { end = lastBone; to = border; break; }
   }
   if (end == null) { end = crestT + 40; to = '> 40 mm'; }
   res.crestT = crestT; res.height = end - crestT; res.to = to; res.platformBelowCrest = -crestT;
