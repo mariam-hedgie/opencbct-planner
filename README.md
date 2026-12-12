@@ -78,6 +78,7 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 | | |
 |---|---|
 | **Viewing** | Panoramic along the arch, cross-sections (1, 3 or 5 at once), axial, coronal, sagittal, an implant-centred view, and **3D** |
+| **Suggestions** | **Suggest arch** (classical image analysis) and **Suggest nerve path** (a small learned model plus a shortest path between your clicks) as previews you accept or discard; accuracy on held-out public scans in [VALIDATION.md](VALIDATION.md#7-arch-and-nerve-canal-suggestions-technical-report-2026-12-11) |
 | **Planning** | Trace the nerve canal; place, tilt and lock implants; set one parallel to another; virtual crowns with "aim implant at crown" |
 | **Safety checks** | Live nerve clearance and implant spacing with **OK / CHECK / CONFLICT** badges |
 | **Bone check** | Automatic bone height, ridge width at 1/3/5 mm and buccal/lingual wall thickness, with warnings |
@@ -93,8 +94,8 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 <img src="docs/img/implant-panel.png" width="240" align="right" alt="Implant panel with Osstem sizes, tilt controls, nerve clearance and automatic bone measurements">
 
 1. **Open the scan.** Click **Open folder…** and pick the CBCT export folder, or drag in a folder, files or a ZIP.
-2. **Draw the arch.** On the *axial* view, click 5–8 points along the middle of the jaw from one side to the other, then press <kbd>Enter</kbd>.
-3. **Trace the nerve.** Click along the canal on the *panoramic* and *cross-section* views.
+2. **Draw the arch.** On the *axial* view, click 5–8 points along the middle of the jaw from one side to the other, then press <kbd>Enter</kbd>. Or pick the jaw and click **Suggest arch**, check the dashed green curve, and **Accept** it.
+3. **Trace the nerve.** Click along the canal on the *panoramic* and *cross-section* views. Or click just its two ends (near the mental and mandibular foramina) and press **Suggest nerve path**; scroll through the views to check the dashed path before you **Accept** it.
 4. **Place the implant.** Click where its top should go (the cross-section view works best). Drag the cyan (top) or pink (tip) handle to angle it, and pick the system, diameter and length.
 5. **Check it.** Watch the badge and the automatic bone values. The panel warns about a thin buccal wall, a narrow ridge, or an implant longer than the bone.
 6. **Export** the report and files ([below](#exports)).
@@ -172,7 +173,7 @@ Bug reports and pull requests are welcome in [Issues](https://github.com/mariam-
 - [x] 3D view, intraoral-scan alignment, guide sleeves
 - [ ] Desktop installers
 - [ ] Full surgical-guide design
-- [ ] AI-assisted arch and nerve detection
+- [x] Assisted arch and nerve detection (classical arch finder; small learned nerve-canal model), validated on held-out public scans
 
 ## License and citation
 

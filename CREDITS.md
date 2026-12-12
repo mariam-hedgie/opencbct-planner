@@ -19,7 +19,7 @@ Trademarks: Osstem, TS III, SS III and related names are trademarks of Osstem Im
 - Hiossen Catalog 2026 v2.0: https://hiossen.com/wp-content/uploads/2026/07/Hiossen-Catalog-2026_PC26HPCLTR2.0.pdf
 
 ## Algorithms
-- 3D surface: naive surface nets (Gibson 1998). Alignment: Horn's closed-form quaternion method (1987) and iterative closest point (Besl & McKay 1992). Triangle picking: Möller–Trumbore. All implemented from the papers.
+- 3D surface: naive surface nets (Gibson 1998). Alignment: Horn's closed-form quaternion method (1987) and iterative closest point (Besl & McKay 1992). Triangle picking: Möller–Trumbore. Minimal paths: Dijkstra (1959). Chamfer distance transforms (Borgefors 1986). All implemented from the papers.
 
 ## Bundled code (compressed DICOM)
 These are bundled in `index.html` by `tools/vendor-codecs.mjs`. The license texts are in `vendor/licenses/`.
@@ -29,4 +29,5 @@ These are bundled in `index.html` by `tools/vendor-codecs.mjs`. The license text
 - Test references were produced with **GDCM** and sample files from **pydicom** (both used only for testing, not bundled).
 
 ## Validation data
+- Li G., Lu Y., Wu G., Wang L., Ma R. *PMCanalSeg: a dataset for automatic segmentation of the pterygopalatine and mandibular canals from 3D CBCT images.* Harvard Dataverse, doi:10.7910/DVN/RTIGTP, CC0 1.0. Used to train the nerve-canal model (13 scans) and to test it (31 other scans); only the model's 193 weights and summary measurements are in this repository, no images or labels.
 - Feng L., Li Z., Gu Q., Wang Y., Yu X. *Adults' dental cone beam computed tomography images dataset for detecting and classifying missing teeth.* Scientific Data 13, 828 (2026). ScienceDB doi:10.57760/sciencedb.26465, licensed CC BY 4.0. Used to validate DICOM loading and coordinate handling (see VALIDATION.md). One case (M01) is redistributed, modified, as the demo scan `demo/sample-scan-M01.js` under CC BY 4.0: all DICOM header data removed (only the voxel geometry is kept), cropped from 480×480 to 448×384 pixels per slice, downsampled 2× in every direction by averaging (0.27 × 0.27 × 0.25 mm → 0.53 × 0.53 × 0.50 mm voxels), clipped to −1000…3000 and rounded to 8-unit steps, by `tools/make-demo-scan.mjs`. The sample plan drawn on it is ours, not the dataset's.

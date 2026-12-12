@@ -118,6 +118,11 @@ kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-s
       <select id="jaw"><option value="lower">Lower (mandible)</option><option value="upper">Upper (maxilla)</option></select>
     </div>
     <div class="row">
+      <button id="btnSugArch" title="Find the arch of the chosen jaw automatically (image analysis, not AI). You check it, then Accept or Discard.">Suggest arch</button>
+      <button id="btnSugNerve" title="Click 2+ points on the canal with Trace nerve (e.g. near the mental foramen and near the mandibular foramen), then this follows the canal between them, using a small learned model (a tiny neural network trained on 13 public CBCT scans) plus a shortest-path search. You check it, then Accept or Discard.">Suggest nerve path</button>
+    </div>
+    <div id="sugBox" class="small"></div>
+    <div class="row">
       <button id="btnArchClear">Clear arch</button>
       <button id="btnNerveNew">New nerve</button>
       <button id="btnRulerClear">Clear measurements</button>
@@ -454,7 +459,7 @@ const S = {
   arch: { ctrl: [], s: null, ver: 0, z: null },
   panoOffset: 0, panoThick: 12, csS: 0, csWidth: 40,
   nerves: [], activeNerve: -1, nerveR: 1.25, safety: 2.0,
-  implants: [], sel: -1, tool: 'nav', meas: [], mDraft: null, mHover: null, csCount: 1, csStep: 1, implRot: 0, boneThr: 0, boneShow: false, scan: null, scanShow: true, scanSaved: null, sleeve: { show: false, inner: 5.0, wall: 1.0, height: 5, offset: 9 }, jaw: 'lower',
+  implants: [], sel: -1, sug: null, tool: 'nav', meas: [], mDraft: null, mHover: null, csCount: 1, csStep: 1, implRot: 0, boneThr: 0, boneShow: false, scan: null, scanShow: true, scanSaved: null, sleeve: { show: false, inner: 5.0, wall: 1.0, height: 5, offset: 9 }, jaw: 'lower',
   library: JSON.parse(localStorage.getItem('ocp.library') || 'null') || DEFAULT_LIBRARY,
   nextId: 1, notes: ''
 };
@@ -1015,7 +1020,7 @@ function setVolume(vol, warns) {
   finishVolumeStats(vol);
   S.vol = vol;
   S.C = [vol.X / 2, vol.Y / 2, vol.Z / 2];
-  S.arch = { ctrl: [], s: null, ver: 0, z: null }; S.nerves = []; S.activeNerve = -1; S.implants = []; S.sel = -1; S.meas = []; S.mDraft = null; S.csS = 0; S.nextId = 1;
+  S.arch = { ctrl: [], s: null, ver: 0, z: null }; S.nerves = []; S.activeNerve = -1; S.implants = []; S.sel = -1; S.sug = null; if (typeof sugUI === 'function') sugUI(); S.meas = []; S.mDraft = null; S.csS = 0; S.nextId = 1;
   S.boneThr = vol.boneThr; $('#boneThr').value = Math.round(vol.boneThr); BONE_CACHE.clear();
   S.scan = null; S.scanSaved = null; G3.target = null; G3.pickMode = null; G3.level = null; G3.boneKey = ''; G3.pan = [0, 0]; G3.yaw = 0; G3.pitch = 0.25; if (typeof refreshScanBox === 'function') refreshScanBox(); g3LevelUI();
   applyPreset('auto'); $('#wlPreset').value = 'auto';
@@ -1144,6 +1149,237 @@ function archFrameAt(p) { // nearest arch sample to a 3D point → {k, T, N}
   let best = Infinity, bk = 0;
   for (let k = 0; k < A.n; k++) { const dx = p[0] - A.P[2 * k], dy = p[1] - A.P[2 * k + 1], d = dx * dx + dy * dy; if (d < best) { best = d; bk = k; } }
   return { k: bk, T: [A.T[2 * bk], A.T[2 * bk + 1], 0], N: [A.N[2 * bk], A.N[2 * bk + 1], 0], d: Math.sqrt(best) };
+}
+
+/* =====================================================================
+   SUGGEST ARCH / NERVE CANAL
+   Arch: classical image analysis (thresholding, distance transform, polar dynamic programming); no learned model.
+   Nerve: a small learned model (MLP, 14 hand-made filter features -> 12 hidden units -> canal probability,
+   trained offline on 13 PMCanalSeg CBCT scans by tools/train-canal.mjs; weights embedded below) gives a cost,
+   then a minimal path (Dijkstra) is found through the user's clicks.
+   Suggestions are only previews: nothing changes the plan until the user clicks Accept.
+   Validated in VALIDATION.md (tools/validate-arch.mjs, tools/validate-nerve.mjs).
+   ===================================================================== */
+// Block-mean copy of the volume at ~0.5 mm (rounded to integers), cached on the volume.
+function dsVolume(vol, target = 0.5) {
+  if (vol._ds && vol._ds.target === target) return vol._ds;
+  const f = [vol.sx, vol.sy, vol.sz].map(s => Math.max(1, Math.round(target / s)));
+  const nx = Math.floor(vol.nx / f[0]), ny = Math.floor(vol.ny / f[1]), nz = Math.floor(vol.nz / f[2]);
+  const out = new Int16Array(nx * ny * nz), nn = f[0] * f[1] * f[2], src = vol.data, sxy = vol.nx * vol.ny;
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    let s = 0;
+    for (let c = 0; c < f[2]; c++) for (let b = 0; b < f[1]; b++) { const o = (k * f[2] + c) * sxy + (j * f[1] + b) * vol.nx + i * f[0]; for (let a = 0; a < f[0]; a++) s += src[o + a]; }
+    out[k * nx * ny + j * nx + i] = Math.round(s / nn);
+  }
+  const ds = { target, f, nx, ny, nz, sx: vol.sx * f[0], sy: vol.sy * f[1], sz: vol.sz * f[2], data: out,
+    ox: (f[0] - 1) / 2 * vol.sx, oy: (f[1] - 1) / 2 * vol.sy, oz: (f[2] - 1) / 2 * vol.sz };
+  Object.defineProperty(vol, '_ds', { value: ds, writable: true, configurable: true, enumerable: false });
+  return ds;
+}
+function sugBilin(g, nx, ny, x, y) {
+  if (x < 0 || y < 0 || x > nx - 1 || y > ny - 1) return 0;
+  const x0 = x | 0, y0 = y | 0, x1 = Math.min(nx - 1, x0 + 1), y1 = Math.min(ny - 1, y0 + 1), ax = x - x0, ay = y - y0;
+  return (g[y0 * nx + x0] * (1 - ax) + g[y0 * nx + x1] * ax) * (1 - ay) + (g[y1 * nx + x0] * (1 - ax) + g[y1 * nx + x1] * ax) * ay;
+}
+// 2D chamfer distance (mm) from each mask pixel to the nearest non-mask pixel
+function sugDist2D(mask, nx, ny, s) {
+  const d = new Float32Array(nx * ny), a = s, b = s * Math.SQRT2;
+  for (let q = 0; q < d.length; q++) d[q] = mask[q] ? 1e9 : 0;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const q = j * nx + i; if (!d[q]) continue; let v = d[q];
+    if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1) v = Math.min(v, a);
+    if (i > 0) v = Math.min(v, d[q - 1] + a);
+    if (j > 0) { v = Math.min(v, d[q - nx] + a); if (i > 0) v = Math.min(v, d[q - nx - 1] + b); if (i < nx - 1) v = Math.min(v, d[q - nx + 1] + b); }
+    d[q] = v;
+  }
+  for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
+    const q = j * nx + i; if (!d[q]) continue; let v = d[q];
+    if (i < nx - 1) v = Math.min(v, d[q + 1] + a);
+    if (j < ny - 1) { v = Math.min(v, d[q + nx] + a); if (i < nx - 1) v = Math.min(v, d[q + nx + 1] + b); if (i > 0) v = Math.min(v, d[q + nx - 1] + b); }
+    d[q] = v;
+  }
+  return d;
+}
+// Occlusal plane height: where the densest 0.1 % of voxels (enamel, metal) is most concentrated (±4 mm window).
+function sugOcclusalZ(ds) {
+  const { nx, ny, nz, data } = ds, nxy = nx * ny, samp = [];
+  for (let i = 0; i < data.length; i += 7) samp.push(data[i]);
+  samp.sort((a, b) => a - b); const t = samp[Math.floor(samp.length * 0.999)];
+  const E = new Float64Array(nz); for (let k = 0; k < nz; k++) { let c = 0; for (let i = 0; i < nxy; i++) if (data[k * nxy + i] > t) c++; E[k] = c; }
+  const w = Math.round(4 / ds.sz); let best = -1, bk = 0;
+  for (let k = 0; k < nz; k++) { let a = 0; for (let d = -w; d <= w; d++) a += E[k + d] || 0; if (a > best) { best = a; bk = k; } }
+  return bk * ds.sz + ds.oz;
+}
+// "Ridge" image of an axial slab: bone/tooth density mapped 0..1, thresholded, closed over 2 mm gaps,
+// then distance to the outer edge (capped at 6 mm), so the middle of the jaw scores highest.
+function sugRidgeImage(ds, vol, z, h = 2.5, mthr = 0.2) {
+  const { nx, ny, nz, data } = ds, nxy = nx * ny, lo = vol.boneThr, hi = Math.max(vol.otsu[2], lo + 1);
+  const k0 = Math.max(0, Math.round((z - ds.oz - h) / ds.sz)), k1 = Math.min(nz - 1, Math.round((z - ds.oz + h) / ds.sz));
+  const g = new Float32Array(nxy);
+  for (let k = k0; k <= k1; k++) for (let q = 0; q < nxy; q++) { const t = (data[k * nxy + q] - lo) / (hi - lo); g[q] += t < 0 ? 0 : t > 1 ? 1 : t; }
+  const m = new Uint8Array(nxy), n = Math.max(1, k1 - k0 + 1); for (let q = 0; q < nxy; q++) m[q] = g[q] / n > mthr ? 1 : 0;
+  const r = 2, dOut = sugDist2D(m.map(x => 1 - x), nx, ny, ds.sx), dil = dOut.map(x => x <= r ? 1 : 0), dIn = sugDist2D(dil, nx, ny, ds.sx);
+  const closed = dIn.map(x => x > r ? 1 : 0), d = sugDist2D(closed, nx, ny, ds.sx);
+  for (let q = 0; q < nxy; q++) d[q] = Math.min(d[q], 6) / 6;
+  return d;
+}
+// Best smooth curve through the ridge image in polar coordinates around C (dynamic programming over angle).
+function sugPolarArch(g, ds, C0) {
+  const { nx, ny, sx, sy } = ds, TH = 115, dth = 2, dr = 0.5, rMin = 8, rMax = 55, lam = 0.08, J = 8;
+  let C = C0;
+  if (!C) { // first guess: 28 mm behind the most anterior ridge pixel near the midline
+    let sw = 0, sxw = 0; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const w = g[j * nx + i]; if (w > 0.3) { sw += w; sxw += w * i * sx; } }
+    if (!sw) return null; const xc = sxw / sw; let ya = null;
+    for (let j = 0; j < ny && ya == null; j++) for (let x = xc - 10; x <= xc + 10; x += sx) if (sugBilin(g, nx, ny, x / sx, j) > 0.5) { ya = j * sy; break; }
+    if (ya == null) return null; C = [xc, ya + 28];
+  }
+  const nT = Math.round(2 * TH / dth) + 1, nR = Math.round((rMax - rMin) / dr) + 1, P = new Float32Array(nT * nR);
+  for (let t = 0; t < nT; t++) { const th = (-TH + t * dth) * Math.PI / 180, ux = Math.sin(th), uy = -Math.cos(th);
+    for (let r = 0; r < nR; r++) { const rr = rMin + r * dr; P[t * nR + r] = sugBilin(g, nx, ny, (C[0] + rr * ux) / sx, (C[1] + rr * uy) / sy); } }
+  const acc = new Float32Array(nT * nR), from = new Int16Array(nT * nR);
+  for (let r = 0; r < nR; r++) acc[r] = P[r];
+  for (let t = 1; t < nT; t++) for (let r = 0; r < nR; r++) {
+    let best = -1e9, bi = r; for (let d = -J; d <= J; d++) { const q = r + d; if (q < 0 || q >= nR) continue; const v = acc[(t - 1) * nR + q] - lam * Math.abs(d); if (v > best) { best = v; bi = q; } }
+    acc[t * nR + r] = best + P[t * nR + r]; from[t * nR + r] = bi;
+  }
+  let br = 0; for (let r = 1; r < nR; r++) if (acc[(nT - 1) * nR + r] > acc[(nT - 1) * nR + br]) br = r;
+  const rs = new Array(nT); rs[nT - 1] = br; for (let t = nT - 1; t > 0; t--) rs[t - 1] = from[t * nR + rs[t]];
+  const sup = rs.map((r, t) => P[t * nR + r]), rad = rs.map(r => rMin + r * dr);
+  const win = (a, t) => { let s = 0, n = 0; for (let d = -3; d <= 3; d++) if (a[t + d] != null) { s += a[t + d]; n++; } return s / n; };
+  const sm = rad.map((_, t) => win(rad, t)), ws = sup.map((_, t) => win(sup, t));
+  let a = 0, b = nT - 1; while (a < b && ws[a] < 0.25) a++; while (b > a && ws[b] < 0.25) b--;
+  const pts = []; for (let t = a; t <= b; t++) { const th = (-TH + t * dth) * Math.PI / 180; pts.push([C[0] + sm[t] * Math.sin(th), C[1] - sm[t] * Math.cos(th)]); }
+  const i0 = Math.round((TH - 60) / dth), i1 = Math.round((TH + 60) / dth); let sc = 0; for (let t = i0; t <= i1; t++) sc += sup[t];
+  return { C, pts, score: sc / (i1 - i0 + 1), spanDeg: [-TH + a * dth, -TH + b * dth] };
+}
+// Suggest an arch for 'upper' or 'lower' jaw, or at a given axial height z (mm). Returns control points in volume mm.
+function suggestArch(vol, opt = {}) {
+  if (!vol || !vol.otsu) return null;
+  const ds = dsVolume(vol), occ = sugOcclusalZ(ds);
+  const z = opt.z != null ? opt.z : occ + (opt.jaw === 'upper' ? 12 : -12);
+  const g = sugRidgeImage(ds, vol, z, 2.5, opt.mthr ?? 0.2);
+  const A = sugPolarArch(g, ds); if (!A || A.pts.length < 10) return null;
+  const e0 = A.pts[0], e1 = A.pts[A.pts.length - 1];
+  const B = sugPolarArch(g, ds, [(e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2]) || A; if (B.pts.length < 10) return null;
+  const pts = B.pts.map(p => [p[0] + ds.ox, p[1] + ds.oy]);
+  // 9 control points evenly spaced along the curve (the app draws a Catmull-Rom spline through them)
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[cum.length - 1], N = opt.n || 9, ctrl = []; let j = 0;
+  for (let i = 0; i < N; i++) { const s = L * i / (N - 1); while (j < cum.length - 2 && cum[j + 1] < s) j++; const f = (s - cum[j]) / ((cum[j + 1] - cum[j]) || 1);
+    ctrl.push([pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f]); }
+  if (ctrl[0][0] > ctrl[N - 1][0]) ctrl.reverse(); // image left to right, like a hand-drawn arch
+  return { ctrl, z, occ, lengthMm: L, score: B.score, curve: pts };
+}
+
+// ---- nerve canal: minimal-cost path between the user's clicks ----
+// Around the clicks (0.5 mm copy, box + 15 mm): 14 local image features per voxel (smoothed grey values at 0.75/1.5/3 mm,
+// contrast 3 vs 0.75 mm and 6 vs 3 mm, Hessian eigenvalues at 0.75, 1.5 and 3 mm, all normalised by the box's own
+// grey-level spread). A small
+// neural network (SUG_CANAL_MODEL, trained offline on PMCanalSeg scans by tools/train-canal.mjs, weights below) turns them
+// into a canal probability p; Dijkstra (26 neighbours) finds the cheapest path, cost = 0.05 + (1 - p)^2 per mm, through
+// the clicks in order. Without a model (or with opt.classical) a hand-made cost is used instead (ablation).
+function sugGauss3(a, nx, ny, nz, sig) {
+  const r = Math.max(1, Math.ceil(3 * sig)), w = []; let ws = 0; for (let i = -r; i <= r; i++) { const v = Math.exp(-i * i / (2 * sig * sig)); w.push(v); ws += v; }
+  for (let i = 0; i < w.length; i++) w[i] /= ws;
+  const tmp = new Float32Array(a.length), out = new Float32Array(a.length), nxy = nx * ny;
+  const pass = (src, dst, step, n, idx) => { for (let o = 0; o < src.length; o++) { const c = idx(o); let s = 0; for (let k = -r; k <= r; k++) { const cc = c + k < 0 ? 0 : c + k >= n ? n - 1 : c + k; s += w[k + r] * src[o + (cc - c) * step]; } dst[o] = s; } };
+  pass(a, out, 1, nx, o => o % nx); pass(out, tmp, nx, ny, o => ((o / nx) | 0) % ny); pass(tmp, out, nxy, nz, o => (o / nxy) | 0);
+  return out;
+}
+function sugEig3(a, b, c, d, e, f) { // symmetric [[a,d,e],[d,b,f],[e,f,c]] -> eigenvalues, ascending
+  const p1 = d * d + e * e + f * f, q = (a + b + c) / 3;
+  if (p1 < 1e-12) return [a, b, c].sort((x, y) => x - y);
+  const p2 = (a - q) ** 2 + (b - q) ** 2 + (c - q) ** 2 + 2 * p1, p = Math.sqrt(p2 / 6);
+  const B = [(a - q) / p, d / p, e / p, (b - q) / p, f / p, (c - q) / p];
+  const r = (B[0] * (B[3] * B[5] - B[4] * B[4]) - B[1] * (B[1] * B[5] - B[4] * B[2]) + B[2] * (B[1] * B[4] - B[3] * B[2])) / 2;
+  const phi = r <= -1 ? Math.PI / 3 : r >= 1 ? 0 : Math.acos(r) / 3;
+  const l1 = q + 2 * p * Math.cos(phi), l3 = q + 2 * p * Math.cos(phi + 2 * Math.PI / 3);
+  return [l3, 3 * q - l1 - l3, l1];
+}
+// box of the 0.5 mm copy around the clicks
+function sugCanalBox(vol, clicks, margin = 15) {
+  const ds = dsVolume(vol), sp = [ds.sx, ds.sy, ds.sz], N = [ds.nx, ds.ny, ds.nz], o = [ds.ox, ds.oy, ds.oz];
+  const I = clicks.map(p => [0, 1, 2].map(k => (p[k] - o[k]) / sp[k]));
+  const lo = [0, 1, 2].map(k => Math.max(0, Math.floor(Math.min(...I.map(p => p[k])) - margin / sp[k])));
+  const hi = [0, 1, 2].map(k => Math.min(N[k] - 1, Math.ceil(Math.max(...I.map(p => p[k])) + margin / sp[k])));
+  const nx = hi[0] - lo[0] + 1, ny = hi[1] - lo[1] + 1, nz = hi[2] - lo[2] + 1;
+  if (nx < 5 || ny < 5 || nz < 5 || nx * ny * nz > 12e6) return null;
+  const raw = new Float32Array(nx * ny * nz);
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) { const s = ((k + lo[2]) * ds.ny + j + lo[1]) * ds.nx + lo[0], d = (k * ny + j) * nx; for (let i = 0; i < nx; i++) raw[d + i] = ds.data[s + i]; }
+  return { ds, lo, nx, ny, nz, sp, raw, I: I.map(p => p.map((x, k) => Math.round(x) - lo[k])),
+    toMm: q => { const i = q % nx, j = ((q / nx) | 0) % ny, k = (q / (nx * ny)) | 0; return [(i + lo[0]) * ds.sx + ds.ox, (j + lo[1]) * ds.sy + ds.oy, (k + lo[2]) * ds.sz + ds.oz]; } };
+}
+const SUG_NF = 14;
+function sugCanalFeatures(B) { // -> Float32Array(n * SUG_NF)
+  const { nx, ny, nz, raw, sp } = B, n = raw.length, nxy = nx * ny, F = new Float32Array(n * SUG_NF);
+  const smp = []; for (let q = 0; q < n; q += 5) smp.push(raw[q]); smp.sort((a, b) => a - b);
+  const med = smp[smp.length >> 1], spread = Math.max(1, smp[Math.floor(smp.length * 0.95)] - smp[Math.floor(smp.length * 0.05)]);
+  const G = [0.75, 1.5, 3, 6].map(s => sugGauss3(raw, nx, ny, nz, s / sp[0]));
+  for (let q = 0; q < n; q++) { const a = (G[0][q] - med) / spread, b = (G[1][q] - med) / spread, c = (G[2][q] - med) / spread, d = (G[3][q] - med) / spread; F[q * SUG_NF] = a; F[q * SUG_NF + 1] = b; F[q * SUG_NF + 2] = c; F[q * SUG_NF + 3] = c - a; F[q * SUG_NF + 13] = d - c; }
+  [0, 1, 2].forEach((gi, si) => { const g = G[gi], s2 = [0.75, 1.5, 3][si] ** 2 / spread, base = 4 + 3 * si;
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const q = k * nxy + j * nx + i, xm = i ? -1 : 0, xp = i < nx - 1 ? 1 : 0, ym = j ? -nx : 0, yp = j < ny - 1 ? nx : 0, zm = k ? -nxy : 0, zp = k < nz - 1 ? nxy : 0, v = g[q];
+      const a = (g[q + xp] - 2 * v + g[q + xm]) / (sp[0] * sp[0]), b = (g[q + yp] - 2 * v + g[q + ym]) / (sp[1] * sp[1]), c = (g[q + zp] - 2 * v + g[q + zm]) / (sp[2] * sp[2]);
+      const d = (g[q + yp + xp] - g[q + yp + xm] - g[q + ym + xp] + g[q + ym + xm]) / (4 * sp[0] * sp[1]);
+      const e = (g[q + zp + xp] - g[q + zp + xm] - g[q + zm + xp] + g[q + zm + xm]) / (4 * sp[0] * sp[2]);
+      const f = (g[q + zp + yp] - g[q + zp + ym] - g[q + zm + yp] + g[q + zm + ym]) / (4 * sp[1] * sp[2]);
+      const L = sugEig3(a, b, c, d, e, f); F[q * SUG_NF + base] = L[0] * s2; F[q * SUG_NF + base + 1] = L[1] * s2; F[q * SUG_NF + base + 2] = L[2] * s2;
+    } });
+  return F;
+}
+function sugCanalProb(F, n, M) { // tiny MLP: standardise -> tanh hidden layer -> sigmoid
+  const p = new Float32Array(n), H = M.b1.length, h = new Float64Array(H);
+  for (let q = 0; q < n; q++) {
+    for (let u = 0; u < H; u++) { let z = M.b1[u]; for (let k = 0; k < SUG_NF; k++) z += M.w1[u * SUG_NF + k] * (F[q * SUG_NF + k] - M.mu[k]) / M.sd[k]; h[u] = Math.tanh(z); }
+    let z = M.b2; for (let u = 0; u < H; u++) z += M.w2[u] * h[u]; p[q] = 1 / (1 + Math.exp(-z));
+  }
+  return p;
+}
+function sugClassicalCost(F, n) { // hand-made: dark-tube Hessian response at 1.5 mm, penalise bright surroundings-free voxels
+  const c = new Float32Array(n), t = new Float32Array(n);
+  for (let q = 0; q < n; q++) { const l2 = F[q * SUG_NF + 8]; t[q] = l2 > 0 ? l2 : 0; }
+  const ts = []; for (let q = 0; q < n; q += 7) if (t[q] > 0) ts.push(t[q]); ts.sort((a, b) => a - b); const tn = ts.length ? ts[Math.floor(ts.length * 0.99)] : 1;
+  for (let q = 0; q < n; q++) { const tt = Math.min(1, t[q] / tn), dark = Math.max(0, Math.min(1, F[q * SUG_NF + 3] * 4)); c[q] = 0.05 + (1 - tt) * (1 - tt) + (1 - dark); }
+  return c;
+}
+function sugDijkstra(B, cost, from, to) {
+  const { nx, ny, nz, sp } = B, n = nx * ny * nz, nxy = nx * ny, off = [], len = [];
+  for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (a || b || c) { off.push([a, b, c]); len.push(Math.hypot(a * sp[0], b * sp[1], c * sp[2])); }
+  const dist = new Float32Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
+  let hk = new Float64Array(1 << 16), hv = new Int32Array(1 << 16), hn = 0; // binary min-heap in typed arrays
+  const push = (d, q) => { if (hn === hk.length) { const k2 = new Float64Array(hn * 2), v2 = new Int32Array(hn * 2); k2.set(hk); v2.set(hv); hk = k2; hv = v2; }
+    let i = hn++; while (i) { const p = (i - 1) >> 1; if (hk[p] <= d) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = d; hv[i] = q; };
+  const src = (from[2] * ny + from[1]) * nx + from[0], dst = (to[2] * ny + to[1]) * nx + to[0];
+  dist[src] = 0; push(0, src);
+  while (hn) {
+    const d = hk[0], q = hv[0], ld = hk[--hn], lq = hv[hn]; let i = 0;
+    for (;;) { const l = 2 * i + 1, r = l + 1; let s = -1, m = ld; if (l < hn && hk[l] < m) { s = l; m = hk[l]; } if (r < hn && hk[r] < m) s = r; if (s < 0) break; hk[i] = hk[s]; hv[i] = hv[s]; i = s; }
+    hk[i] = ld; hv[i] = lq;
+    if (q === dst) break; if (d > dist[q]) continue;
+    const x = q % nx, y = ((q / nx) | 0) % ny, z = (q / nxy) | 0;
+    for (let t = 0; t < 26; t++) { const a = x + off[t][0], b = y + off[t][1], c = z + off[t][2]; if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) continue;
+      const r = (c * ny + b) * nx + a, nd = d + len[t] * (cost[q] + cost[r]) / 2; if (nd < dist[r]) { dist[r] = nd; prev[r] = q; push(nd, r); } }
+  }
+  if (!isFinite(dist[dst])) return null;
+  const seg = []; for (let q = dst; q !== -1; q = prev[q]) seg.push(q); return seg.reverse();
+}
+const SUG_CANAL_MODEL = {"nf":14,"hidden":12,"mu":[0.11173,0.1242,0.12668,0.014952,-0.031594,0.0050613,0.043251,-0.042206,0.0037248,0.050453,-0.045133,-0.00013547,0.031781,-0.031952],"sd":[0.21844,0.18898,0.16675,0.13617,0.060692,0.022381,0.050194,0.066656,0.021161,0.052931,0.047377,0.020107,0.037137,0.054793],"w1":[0.1578,-1.0144,-0.55682,-0.42579,0.62408,-0.63325,-0.47512,0.60684,-0.36124,0.46649,-0.045934,-0.87688,-0.26911,-2.374,-0.86072,0.29112,-0.9456,-0.23647,0.99244,-0.17887,0.48791,-0.01502,0.42718,-0.40652,0.35981,0.39028,0.6552,-0.14862,0.18434,1.1306,1.4057,1.4599,-0.30642,-0.69714,1.1245,-0.093961,-0.78451,1.1498,0.017303,0.42145,-0.36003,1.4234,-0.48033,-0.881,-1.1885,-0.050142,0.36904,-0.18327,0.37287,-0.25085,-0.16138,-0.24619,-0.27206,0.35645,-0.29436,-1.2054,0.19146,-0.3005,-1.3169,-1.0413,-0.065879,0.53672,-1.0603,0.79327,-0.27034,0.68816,-1.0304,1.0568,0.1536,-0.40673,-1.1723,0.65507,-1.2371,0.29351,-0.26354,-0.036067,-0.23261,-0.42465,-0.027346,-0.59334,-0.051613,-0.38204,0.4759,0.079132,-0.37854,-1.3299,-0.9411,-1.4013,1.2742,0.15602,0.77846,-1.9033,0.68254,-0.73284,-0.60319,-1.4989,0.22832,0.46238,-1.0703,-1.5666,-3.5965,-0.2702,-0.32317,0.016303,0.043276,-0.31226,-0.41257,-0.32993,0.53787,-0.16635,-0.029658,-2.4913,-0.1987,1.3448,-1.1335,-0.31952,0.099238,0.39008,-0.025777,0.26252,0.21872,0.089328,-0.64424,0.0048914,-0.68138,1.4114,-0.11024,0.85817,-0.67671,-0.20854,0.54282,0.32521,-0.43102,0.52045,0.27685,0.46932,0.97285,-0.36145,-0.59782,-0.33074,-2.3085,-0.49252,-1.2773,0.73887,-0.77885,-0.63679,0.87225,0.86964,0.60324,0.082413,-0.026538,-0.17859,6.5599e-05,0.78323,0.23781,-1.5709,-0.28114,-0.22521,1.1588,0.18503,0.52595,-1.3986,0.39439,-0.21979,1.2903,0.61026,1.0936,-1.7622],"b1":[0.054818,0.67826,0.27925,1.5407,-1.1599,0.97544,-0.2737,0.862,-1.9722,-0.028744,-1.7151,-0.50931],"w2":[-0.87916,-2.0643,1.4518,2.736,-1.5056,2.5421,-1.024,-2.7095,3.26,1.4917,-1.7004,1.8789],"b2":-3.5236,"trained":{"data":"PMCanalSeg (doi:10.7910/DVN/RTIGTP, CC0)","patients":13,"samples":174573,"val":{"loss":0.7618831709273045,"recall":0.6656798587306534,"precision":0.6263806079562115}}}; // trained by tools/train-canal.mjs
+function suggestNerve(vol, clicks, opt = {}) {
+  if (!vol || !clicks || clicks.length < 2) return null;
+  const B = sugCanalBox(vol, clicks, opt.margin || 15); if (!B) return null;
+  const n = B.raw.length, F = sugCanalFeatures(B), M = opt.model !== undefined ? opt.model : (typeof SUG_CANAL_MODEL !== 'undefined' ? SUG_CANAL_MODEL : null);
+  let cost;
+  if (M && !opt.classical) { const p = sugCanalProb(F, n, M), e = opt.costPow || 2, c0 = opt.costEps ?? 0.05; cost = new Float32Array(n); for (let q = 0; q < n; q++) cost[q] = c0 + Math.pow(1 - p[q], e); }
+  else cost = sugClassicalCost(F, n);
+  const path = [];
+  for (let s = 0; s + 1 < B.I.length; s++) { const seg = sugDijkstra(B, cost, B.I[s], B.I[s + 1]); if (!seg) return null; if (path.length) seg.shift(); path.push(...seg); }
+  const P = path.map(B.toMm); P[0] = clicks[0].slice(); P[P.length - 1] = clicks[clicks.length - 1].slice();
+  // smooth (ends fixed), then one point about every 2 mm
+  const S2 = P.map((p, i) => { if (i < 2 || i > P.length - 3) return p; const r = [0, 0, 0]; for (let d = -2; d <= 2; d++) for (let k = 0; k < 3; k++) r[k] += P[i + d][k] / 5; return r; });
+  const out = [S2[0]]; let acc = 0, L = 0;
+  for (let i = 1; i < S2.length; i++) { const d = Math.hypot(S2[i][0] - S2[i - 1][0], S2[i][1] - S2[i - 1][1], S2[i][2] - S2[i - 1][2]); acc += d; L += d; if (acc >= (opt.stepMm || 2) && i < S2.length - 1) { out.push(S2[i]); acc = 0; } }
+  out.push(S2[S2.length - 1]);
+  return { pts: out.map(p => p.map(x => +x.toFixed(2))), lengthMm: L, dense: S2, learned: !!(M && !opt.classical) };
 }
 
 /* =====================================================================
@@ -1421,6 +1657,16 @@ function drawVectors(v, g, X, ctx, dpr) {
     }
     ctx.fillStyle = '#ffdc00';
     for (const p of S.arch.ctrl) { const s = toS(p[0] / g.ps, p[1] / g.ps); ctx.beginPath(); ctx.arc(s[0], s[1], 3.5 * dpr, 0, 7); ctx.fill(); }
+    if (S.sug && S.sug.kind === 'arch') { // suggestion preview: dashed green, not part of the plan until accepted
+      ctx.strokeStyle = '#3dff8a'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.beginPath();
+      S.sug.curve.forEach((p, k) => { const s = toS(p[0] / g.ps, p[1] / g.ps); k ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); }); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#3dff8a'; for (const p of S.sug.ctrl) { const s = toS(p[0] / g.ps, p[1] / g.ps); ctx.beginPath(); ctx.arc(s[0], s[1], 3 * dpr, 0, 7); ctx.fill(); }
+    }
+  }
+  if (S.sug && S.sug.kind === 'nerve') { // nerve suggestion preview on every view (near points only on flat views)
+    ctx.strokeStyle = '#3dff8a'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.beginPath(); let on = false;
+    for (const p of S.sug.pts) { const r = wS(p); if (g.curved || Math.abs(r.depth) < 2) { on ? ctx.lineTo(r.s[0], r.s[1]) : ctx.moveTo(r.s[0], r.s[1]); on = true; } else on = false; }
+    ctx.stroke(); ctx.setLineDash([]);
   }
   if (g.kind === 'pano' && A) {
     const s = toS(S.csS / g.ps, 0); ctx.strokeStyle = '#4cc2ff'; ctx.lineWidth = 1.5 * dpr;
@@ -1528,7 +1774,15 @@ for (const v of Object.values(VIEWS)) {
       addImplant(W); setTool('nav'); return;
     }
     if (MTOOL[S.tool]) { measClick(v, W); return; }
-    // navigate: measurement points, then implant handles
+    // navigate: arch / nerve points (to edit them), measurement points, then implant handles
+    if (g.kind === 'axial') for (let k = 0; k < S.arch.ctrl.length; k++) {
+      const f = g.fromW([S.arch.ctrl[k][0], S.arch.ctrl[k][1], S.C[2]]), q = [n.X.ox + (f[0] + 0.5) * n.X.fit, n.X.oy + (f[1] + 0.5) * n.X.fit];
+      if (Math.hypot(q[0] - n.sx, q[1] - n.sy) < 7 * dpr) { drag = { type: 'apt', v, k }; return; }
+    }
+    for (const nv of S.nerves) for (let k = 0; k < nv.pts.length; k++) {
+      const f = g.fromW(nv.pts[k]), q = [n.X.ox + (f[0] + 0.5) * n.X.fit, n.X.oy + (f[1] + 0.5) * n.X.fit];
+      if ((g.curved || Math.abs(f[2]) < 3) && Math.hypot(q[0] - n.sx, q[1] - n.sy) < 6 * dpr) { drag = { type: 'npt', v, nv, k }; return; }
+    }
     for (const m of S.meas) if (m.view === v.id && m.sig === g.sig) for (let k = 0; k < m.pts.length; k++) {
       const f = g.fromW(m.pts[k]), q = [n.X.ox + (f[0] + 0.5) * n.X.fit, n.X.oy + (f[1] + 0.5) * n.X.fit];
       if (Math.hypot(q[0] - n.sx, q[1] - n.sy) < 8 * dpr) { drag = { type: 'mpt', v, m, k }; return; }
@@ -1556,6 +1810,9 @@ for (const v of Object.values(VIEWS)) {
     const n = evtNative(v, e);
     if (drag.type === 'cursor') { setCursorFrom(v, n); return; }
     if (drag.type === 'mpt') { drag.m.pts[drag.k] = v.g.toW(n.i, n.j); measCompute(drag.m, v); refreshMeasList(); redraw(); return; }
+    if (drag.type === 'apt') { const w = v.g.toW(n.i, n.j); S.arch.ctrl[drag.k] = [w[0], w[1]]; rebuildArch(); changed(true); return; }
+    if (drag.type === 'npt') { const w = v.g.toW(n.i, n.j), o = drag.nv.pts[drag.k], f = v.g.fromW(o); // move within the view's plane only
+      drag.nv.pts[drag.k] = v.g.curved || Math.abs(f[2]) < 3 ? w : o; changed(true); return; }
     const W = v.g.toW(n.i, n.j), d = sub(W, drag.last); drag.last = W;
     if (drag.type === 'crown') { drag.im.crown.c = add(drag.im.crown.c, d); changed(true); return; }
     const im = S.implants[S.sel]; if (!im) return;
@@ -1564,7 +1821,7 @@ for (const v of Object.values(VIEWS)) {
     else if (drag.type === 'head') { const nh = add(im.head, d); im.head = add(im.apex, mul(unit(sub(nh, im.apex)), im.length)); }
     changed(true);
   });
-  cv.addEventListener('pointerup', () => { if (drag && ['body', 'head', 'apex', 'mpt', 'crown'].includes(drag.type)) changed(); drag = null; });
+  cv.addEventListener('pointerup', () => { if (drag && ['body', 'head', 'apex', 'mpt', 'crown', 'apt', 'npt'].includes(drag.type)) changed(); drag = null; });
   cv.addEventListener('dblclick', () => { if (S.tool === 'arch' || S.tool === 'nerve') setTool('nav'); else if (S.tool === 'poly') measFinish(); });
   cv.addEventListener('wheel', e => {
     if (!v.g) return; e.preventDefault();
@@ -2100,6 +2357,43 @@ $('#nerveR').onchange = e => { S.nerveR = +e.target.value || 1.25; if (S.activeN
 $('#safety').onchange = e => { S.safety = Math.max(0, +e.target.value); changed(); };
 $('#btnArchClear').onclick = () => { S.arch.ctrl = []; rebuildArch(); changed(); };
 $('#btnNerveNew').onclick = () => { if (!S.vol) return; S.activeNerve = -1; setTool('nerve'); };
+// ---- suggestions (arch / nerve canal): preview → Accept or Discard ----
+function sugUI() {
+  const box = $('#sugBox'); if (!box) return; const g = S.sug;
+  if (!g) { box.innerHTML = ''; return; }
+  const what = g.kind === 'arch'
+    ? `<b>Suggested arch</b> (${g.jaw === 'upper' ? 'upper' : 'lower'} jaw, axial slice z=${fmt(g.z)} mm), dashed green. Check it runs along the middle of the jaw. After accepting you can drag its points (Navigate) or redraw it.`
+    : `<b>Suggested nerve path</b> (${fmt(g.lengthMm, 0)} mm, ${g.pts.length} points), dashed green. Scroll through the panoramic and cross-sections to check it stays in the canal. After accepting you can drag its points (Navigate).`;
+  box.innerHTML = `<div class="warnbox" style="border-color:#2f9e5f;background:#0f2a1c;color:#d6ffe6">${what}<br><span style="color:#aaa">${g.kind === 'arch' ? 'Found by image analysis (no AI model)' : 'Found by a small learned model (a tiny neural network trained on 13 public CBCT scans) plus a shortest-path search'}, and not checked by anyone. Validation: see VALIDATION.md.</span>
+    <div class="row" style="margin-top:4px"><button id="sugOk">Accept</button><button id="sugNo">Discard</button>${g.kind === 'arch' ? '<button id="sugOther">Other jaw</button>' : ''}</div></div>`;
+  $('#sugOk').onclick = () => {
+    if (g.kind === 'arch') { S.arch.ctrl = g.ctrl.map(p => p.slice()); S.arch.z = g.z; rebuildArch(); }
+    else { const nv = S.nerves[g.nerve]; if (nv) nv.pts = g.pts.map(p => p.slice()); }
+    S.sug = null; sugUI(); changed(); flash('Accepted. You can still edit it.');
+  };
+  $('#sugNo').onclick = () => { S.sug = null; sugUI(); redraw(); };
+  if (g.kind === 'arch') $('#sugOther').onclick = () => { S.jaw = g.jaw === 'upper' ? 'lower' : 'upper'; $('#jaw').value = S.jaw; $('#btnSugArch').click(); };
+}
+function sugBusy(msg, fn) { flash(msg); setTimeout(() => { try { fn(); } catch (e) { console.error(e); flash('Suggestion failed: ' + e.message); } }, 30); }
+$('#btnSugArch').onclick = () => {
+  if (!S.vol) return flash('Open a scan first');
+  sugBusy('Looking for the ' + S.jaw + ' arch…', () => {
+    const r = suggestArch(S.vol, { jaw: S.jaw });
+    if (!r) { S.sug = null; sugUI(); return flash('Could not find the arch. Draw it by hand (Draw arch).'); }
+    S.sug = { kind: 'arch', jaw: S.jaw, ...r }; S.C[2] = clamp(r.z, 0, S.vol.Z); setTool('nav'); sugUI(); redraw();
+  });
+};
+$('#btnSugNerve').onclick = () => {
+  if (!S.vol) return flash('Open a scan first');
+  if (typeof suggestNerve !== 'function') return flash('Not available yet');
+  const ni = S.activeNerve >= 0 && S.nerves[S.activeNerve] ? S.activeNerve : S.nerves.length - 1, nv = S.nerves[ni];
+  if (!nv || nv.pts.length < 2) { setTool('nerve'); return flash('First click 2 or more points on the canal (Trace nerve), e.g. at both ends'); }
+  sugBusy('Following the canal…', () => {
+    const r = suggestNerve(S.vol, nv.pts);
+    if (!r) { S.sug = null; sugUI(); return flash('Could not follow the canal between those points. Add a point in the middle, or trace it by hand.'); }
+    S.sug = { kind: 'nerve', nerve: ni, ...r }; setTool('nav'); sugUI(); redraw();
+  });
+};
 $('#btnRulerClear').onclick = () => { if (S.meas.length && !confirm('Delete all ' + S.meas.length + ' measurements?')) return; S.meas = []; S.mDraft = null; changed(); };
 $('#csCount').onchange = e => { S.csCount = +e.target.value; redraw(); };
 $('#csStep').onchange = e => { S.csStep = +e.target.value; redraw(); };
