@@ -58,6 +58,12 @@ open index.html        # or double-click it
 ```
 Or download just [`index.html`](https://raw.githubusercontent.com/mariam-hedgie/opencbct-planner/main/index.html) (right-click → Save As). On its own it shows a synthetic sample jaw; the real sample scan needs the `demo/` folder next to it.
 
+**Offline download:** get `OpenCBCT-Planner-v1.0.0.zip` from [Releases](https://github.com/mariam-hedgie/opencbct-planner/releases), unzip it anywhere and double-click `index.html`. It holds the app, the real sample scan and the licenses.
+
+**Install as an app (Chrome, Edge, Safari):** open the website, then choose **Install** in the address bar (Chrome/Edge) or **File → Add to Dock** (Safari). It gets its own window and icon and starts without internet; it updates itself the next time it starts online. The service worker behind this ([`sw.js`](sw.js)) only caches the app's own files; the page still cannot send anything anywhere.
+
+<sub>Why not an Electron or Tauri installer? The app is one HTML file that already runs offline in any browser, so a native wrapper would add a 100+ MB download (Electron), code signing and per-OS builds, and no feature the browser lacks. The installable web app and the zip cover offline use for free.</sub>
+
 > [!TIP]
 > In the sample plan's cross-section view, drag implant #36 toward the yellow nerve. Within 2 mm the badge turns orange (**CHECK**); if they overlap it turns red (**CONFLICT**).
 
@@ -138,11 +144,12 @@ Patient name and ID are left out of exports unless you tick "Include patient nam
 - **Visit counter (online site only).** When you open the app at mariam-hedgie.github.io, it requests one tiny image from [GoatCounter](https://www.goatcounter.com) so I can see how many people use the app. That request carries the page address, the site you came from, your screen width and your browser type, plus your IP address, as every web request does. GoatCounter uses no cookies and says it doesn't store IP addresses. It sends nothing about your scan or what you do in the app. It's skipped if your browser sends Do Not Track or Global Privacy Control, and any ad blocker stops it. The **downloaded `index.html` has no counter.**
 - **Feedback and error reports are sent only by you.** *Help & feedback → Report a problem / feedback* opens your email app, and *Open GitHub issue* opens a pre-filled issue. Both first show you the report and let you edit it. It contains the app version, browser, scan format and size (for example JPEG 2000, 512 slices, 0.2 mm voxels), error messages, recent steps, and simple counts such as "implants placed: 5". Before you see it, patient names, IDs, dates, DICOM UIDs, file and folder names and plan positions are removed. **GitHub issues are public**, so don't attach screenshots of patient scans.
 - The usage counts are stored in your browser (`localStorage`) and leave your computer only inside a report you send.
+- **Installed app.** The service worker ([`sw.js`](sw.js)) keeps a copy of the app's own files (the page, icons, sample scan) in your browser and refreshes them from the same website when you're online. It handles no other requests and never sees your scans.
 - There's no account, cookie or ad tracking. Decoders and the sample scan are bundled with the page, so nothing else is downloaded while you use it.
 
 ## Validation
 
-Tested on 37 real dental CBCT scans from three scanner brands (KaVo, NewTom, Meyer): all 37 loaded, and coordinates matched expert 3D Slicer annotations at 58 of 58 sites. Compressed formats decode pixel-for-pixel identical to GDCM. The automatic bone measurements were checked on one real site so far. Method, results and limits are in [VALIDATION.md](VALIDATION.md).
+Tested on 37 real dental CBCT scans from three scanner brands (KaVo, NewTom, Meyer): all 37 loaded, and coordinates matched expert 3D Slicer annotations at 58 of 58 sites. Compressed formats decode pixel-for-pixel identical to GDCM. The automatic bone measurements were checked on one real site so far. On held-out public scans, **Suggest arch** passed a median 1.69 mm from 44 expert-marked implant sites (31 scans) and **Suggest nerve path** stayed a mean 1.56 mm from 62 expert-segmented canals (31 other scans; 1.34 mm with a third click). The draft guide is checked watertight and manifold on synthetic teeth, but has not been printed or fitted. Method, results and limits are in [VALIDATION.md](VALIDATION.md).
 
 ## Development
 
@@ -161,7 +168,8 @@ python3 -m http.server 8000                            # then open http://localh
 |---|---|
 | `index.html` | The whole app |
 | `demo/` | The real sample scan (7 MB), rebuilt by `tools/make-demo-scan.mjs` |
-| `tools/` | Test-data generators, tests, codec bundler (`vendor-codecs.mjs`) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Installable offline app (web app manifest, service worker, icons) |
+| `tools/` | Test-data generators, tests (`test-parser.mjs`, `test-guide.mjs`), validation (`validate-arch.mjs`, `validate-nerve.mjs`, `train-canal.mjs`), codec bundler (`vendor-codecs.mjs`), release zip (`make-release.sh`) |
 | `vendor/licenses/` | Licenses of the bundled decoders |
 | `docs/` | Screenshots and the mascot |
 | `AUDIT.md`, `VALIDATION.md` | Design review and test results |
@@ -173,7 +181,7 @@ Bug reports and pull requests are welcome in [Issues](https://github.com/mariam-
 
 - [x] Compressed DICOM, measuring tools, bone check
 - [x] 3D view, intraoral-scan alignment, guide sleeves
-- [ ] Desktop installers
+- [x] Offline install: installable web app (PWA) and a release zip (no Electron/Tauri needed)
 - [x] Draft full surgical-guide design (shell + sleeve holes + inspection windows, watertight STL)
 - [x] Assisted arch and nerve detection (classical arch finder; small learned nerve-canal model), validated on held-out public scans
 
