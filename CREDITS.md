@@ -19,7 +19,7 @@ Trademarks: Osstem, TS III, SS III and related names are trademarks of Osstem Im
 - Hiossen Catalog 2026 v2.0: https://hiossen.com/wp-content/uploads/2026/07/Hiossen-Catalog-2026_PC26HPCLTR2.0.pdf
 
 ## Algorithms
-- 3D surface: naive surface nets (Gibson 1998). Alignment: Horn's closed-form quaternion method (1987) and iterative closest point (Besl & McKay 1992). Triangle picking: Möller–Trumbore. Minimal paths: Dijkstra (1959). Chamfer distance transforms (Borgefors 1986). All implemented from the papers.
+- 3D surface: naive surface nets (Gibson 1998). Alignment: Horn's closed-form quaternion method (1987) and iterative closest point (Besl & McKay 1992). Triangle picking: Möller–Trumbore. Minimal paths: Dijkstra (1959). Chamfer distance transforms (Borgefors 1986). Guide: exact Euclidean distance transform (Felzenszwalb & Huttenlocher 2012), closest point on a triangle (Ericson, *Real-Time Collision Detection*, 2005), marching tetrahedra (Doi & Koide 1991). All implemented from the papers.
 
 ## Bundled code (compressed DICOM)
 These are bundled in `index.html` by `tools/vendor-codecs.mjs`. The license texts are in `vendor/licenses/`.

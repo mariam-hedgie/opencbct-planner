@@ -182,6 +182,11 @@ kbd{background:#222;border:1px solid #444;border-radius:3px;padding:0 3px;font-s
       <div class="row"><label>Inner Ø</label><input id="slIn" type="number" step="0.1" value="5.0" style="width:55px"><label>wall</label><input id="slWall" type="number" step="0.1" value="1.0" style="width:50px"></div>
       <div class="row"><label>Height</label><input id="slH" type="number" step="0.5" value="5" style="width:50px"><label>platform → sleeve top</label><input id="slOff" type="number" step="0.5" value="9" style="width:50px"> mm</div>
       <div class="row"><label><input type="checkbox" id="slShow"> show sleeves</label><button id="btnSleeves">Export sleeves STL</button></div>
+      <div class="small" style="margin-top:8px"><b>Full guide (experimental).</b> A tooth-borne shell over the aligned intraoral scan, with a hole on each implant axis for your metal sleeve (sleeve size above). Needs the arch, implants and an aligned intraoral scan.</div>
+      <div class="row"><label>Thickness</label><input id="gdThick" type="number" step="0.5" min="1" value="2.5" style="width:46px"><label>gap to teeth</label><input id="gdGap" type="number" step="0.05" min="0" value="0.1" style="width:46px"><label>mm</label></div>
+      <div class="row"><label>Cover</label><input id="gdExt" type="number" step="1" min="2" value="10" style="width:46px"><label>mm past the implants, down to</label><input id="gdDepth" type="number" step="0.5" min="1" value="5" style="width:46px"><label>mm below the tooth tops</label></div>
+      <div class="row"><label><input type="checkbox" id="gdWin"> inspection windows</label><button id="btnGuide">Build guide</button><button id="btnGuideSTL">Export guide STL</button></div>
+      <div id="guideBox" class="small"></div>
     </details>
     <div class="row"><button id="btnSaveFolder" title="Pick a folder once; the plan file is then kept up to date there as you work">Save to folder…</button><button id="btnForgetFolder" title="Stop saving to this folder" hidden>Stop</button></div>
     <div class="row"><button id="btnLoadPlan">Load plan…</button><input type="file" id="inPlan" accept=".json,application/json" hidden></div>
@@ -308,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
     last = now;
   }, 0));
   // buttons: log only the id / tool name, never button text (it can be dynamic)
-  const EXPORTS = { btnReport: 'export PDF report', btnJSON: 'export JSON', btnSTL: 'export STL', btnCSV: 'export CSV', btnPNG: 'export images', btnSleeves: 'export sleeves STL' };
+  const EXPORTS = { btnReport: 'export PDF report', btnJSON: 'export JSON', btnSTL: 'export STL', btnCSV: 'export CSV', btnPNG: 'export images', btnSleeves: 'export sleeves STL', btnGuideSTL: 'export guide STL' };
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('button'); if (!b) return;
     const id = b.id || (b.dataset.tool ? 'tool:' + b.dataset.tool : ''); if (!id || /^fb/.test(id)) return;
@@ -459,7 +464,7 @@ const S = {
   arch: { ctrl: [], s: null, ver: 0, z: null },
   panoOffset: 0, panoThick: 12, csS: 0, csWidth: 40,
   nerves: [], activeNerve: -1, nerveR: 1.25, safety: 2.0,
-  implants: [], sel: -1, sug: null, tool: 'nav', meas: [], mDraft: null, mHover: null, csCount: 1, csStep: 1, implRot: 0, boneThr: 0, boneShow: false, scan: null, scanShow: true, scanSaved: null, sleeve: { show: false, inner: 5.0, wall: 1.0, height: 5, offset: 9 }, jaw: 'lower',
+  implants: [], sel: -1, sug: null, guide: null, tool: 'nav', meas: [], mDraft: null, mHover: null, csCount: 1, csStep: 1, implRot: 0, boneThr: 0, boneShow: false, scan: null, scanShow: true, scanSaved: null, sleeve: { show: false, inner: 5.0, wall: 1.0, height: 5, offset: 9 }, jaw: 'lower',
   library: JSON.parse(localStorage.getItem('ocp.library') || 'null') || DEFAULT_LIBRARY,
   nextId: 1, notes: ''
 };
@@ -1020,7 +1025,7 @@ function setVolume(vol, warns) {
   finishVolumeStats(vol);
   S.vol = vol;
   S.C = [vol.X / 2, vol.Y / 2, vol.Z / 2];
-  S.arch = { ctrl: [], s: null, ver: 0, z: null }; S.nerves = []; S.activeNerve = -1; S.implants = []; S.sel = -1; S.sug = null; if (typeof sugUI === 'function') sugUI(); S.meas = []; S.mDraft = null; S.csS = 0; S.nextId = 1;
+  S.arch = { ctrl: [], s: null, ver: 0, z: null }; S.nerves = []; S.activeNerve = -1; S.implants = []; S.sel = -1; S.sug = null; if (typeof sugUI === 'function') sugUI(); S.guide = null; if (typeof guideUI === 'function') guideUI(); S.meas = []; S.mDraft = null; S.csS = 0; S.nextId = 1;
   S.boneThr = vol.boneThr; $('#boneThr').value = Math.round(vol.boneThr); BONE_CACHE.clear();
   S.scan = null; S.scanSaved = null; G3.target = null; G3.pickMode = null; G3.level = null; G3.boneKey = ''; G3.pan = [0, 0]; G3.yaw = 0; G3.pitch = 0.25; if (typeof refreshScanBox === 'function') refreshScanBox(); g3LevelUI();
   applyPreset('auto'); $('#wlPreset').value = 'auto';
@@ -2065,6 +2070,7 @@ let lastSnap = null;
 function changed(light) {
   redraw();
   if (light) { refreshImplStats(); mascotUpdate(); return; }
+  if (S.guide) guideUI();
   const snap = snapshot(); if (snap !== lastSnap) { if (lastSnap) hist.push(lastSnap); if (hist.length > 100) hist.shift(); lastSnap = snap; }
   refreshUI();
   scheduleSave();
@@ -2357,6 +2363,47 @@ $('#nerveR').onchange = e => { S.nerveR = +e.target.value || 1.25; if (S.activeN
 $('#safety').onchange = e => { S.safety = Math.max(0, +e.target.value); changed(); };
 $('#btnArchClear').onclick = () => { S.arch.ctrl = []; rebuildArch(); changed(); };
 $('#btnNerveNew').onclick = () => { if (!S.vol) return; S.activeNerve = -1; setTool('nerve'); };
+// ---- full surgical guide ----
+const guideKey = () => snapshot() + '|' + JSON.stringify(S.sleeve) + '|' + (S.scan ? S.scan.ver : '');
+function guideUI() {
+  const box = $('#guideBox'); if (!box) return; const g = S.guide;
+  if (!g) { box.innerHTML = ''; return; }
+  const c = g.check, stale = g.key !== guideKey(), ok = c.watertight && c.manifold && c.components === 1;
+  box.innerHTML = `<div class="warnbox">${stale ? '<b>The plan changed since this guide was built. Build it again before exporting.</b><br>' : ''}
+    <b>Guide</b> (shown in 3D, light blue): ${c.triangles.toLocaleString()} triangles, ${fmt(c.volumeMm3 / 1000, 1)} cm³, grid ${fmt(g.res, 2)} mm, built in ${fmt(g.ms / 1000, 1)} s.<br>
+    Mesh check: ${ok ? '✓ watertight, manifold, one piece' : '✗ ' + [c.watertight ? '' : c.openEdges + ' open edges', c.manifold ? '' : c.nonManifoldEdges + ' non-manifold edges', c.components === 1 ? '' : c.components + ' pieces'].filter(Boolean).join(', ')}${g.dropped.pieces ? ` (${g.dropped.pieces} loose bit${g.dropped.pieces > 1 ? 's' : ''} of ${fmt(g.dropped.volumeMm3, 1)} mm³ removed)` : ''}.<br>
+    <b>Check and finish this guide in guide-design software</b> (e.g. Blue Sky Plan, Meshmixer, exocad) <b>before printing</b>: its fit, thickness, seating and the sleeve size have not been checked by anyone. Not for clinical use without that check.
+    <div class="row" style="margin-top:4px"><button id="gdDiscard">Discard guide</button></div></div>`;
+  $('#gdDiscard').onclick = () => { S.guide = null; guideUI(); redraw(); };
+}
+$('#btnGuide').onclick = () => {
+  if (!S.vol) return flash('Open a scan first');
+  slRead(); flash('Building the guide…');
+  setTimeout(() => {
+    try {
+      const t0 = performance.now();
+      const g = buildGuide({ thick: Math.max(1, +$('#gdThick').value || 2.5), gap: Math.max(0, +$('#gdGap').value || 0), ext: Math.max(2, +$('#gdExt').value || 10), depth: Math.max(1, +$('#gdDepth').value || 5), windows: $('#gdWin').checked });
+      g.ms = performance.now() - t0; g.key = guideKey(); g.id = Date.now(); S.guide = g; guideUI();
+      sideKind = '3d'; $('#sideKind').value = '3d'; onSideKind(); redraw();
+    } catch (e) { console.error(e); flash('Guide: ' + e.message); }
+  }, 30);
+};
+// guide mesh → STL triangles in another frame; flips the winding if that frame is mirrored, so normals still point out
+function guideTris(m, xf) {
+  const o = xf([0, 0, 0]), ex = sub(xf([1, 0, 0]), o), ey = sub(xf([0, 1, 0]), o), ez = sub(xf([0, 0, 1]), o), mir = dot(ex, cross(ey, ez)) < 0;
+  const P = i => xf([m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]]), out = [];
+  for (let t = 0; t < m.idx.length; t += 3) { const a = P(m.idx[t]), b = P(m.idx[t + 1]), c = P(m.idx[t + 2]); out.push(mir ? [a, c, b] : [a, b, c]); }
+  return out;
+}
+$('#btnGuideSTL').onclick = () => {
+  const g = S.guide; if (!g) return flash('Build the guide first');
+  if (g.key !== guideKey()) return flash('The plan changed: build the guide again first');
+  const v = S.vol, lps = p => add(add(add(v.origin, mul(v.rowDir, p[0])), mul(v.colDir, p[1])), mul(v.normal, p[2]));
+  download(baseName() + '_guide_LPS.stl', stlFromTris(guideTris(g.mesh, lps), 'surgical guide (check before printing)'));
+  if (S.scan && S.scan.aligned) { const toScan = p => applyRT(invRT(S.scan.T), p);
+    setTimeout(() => download(baseName() + '_guide_scan-coords.stl', stlFromTris(guideTris(g.mesh, toScan), 'surgical guide (check before printing)')), 400); }
+  celebrate('STL'); flash('Exported the guide. Check it in guide-design software before printing.');
+};
 // ---- suggestions (arch / nerve canal): preview → Accept or Discard ----
 function sugUI() {
   const box = $('#sugBox'); if (!box) return; const g = S.sug;
@@ -2631,6 +2678,161 @@ function jawRegion(vol, marginMm) { // voxel box around the arch (or the whole s
 }
 
 // ---------- WebGL renderer ----------
+/* =====================================================================
+   SURGICAL GUIDE (tooth/tissue-supported shell from the aligned intraoral scan)
+   Built as a signed-distance field on a voxel grid, then turned into triangles with marching tetrahedra, which gives
+   a closed, consistently oriented (watertight, manifold) surface by construction; guideCheck() verifies it.
+   It is a draft: it must be checked and finished in guide-design software before printing.
+   ===================================================================== */
+// 3D distance transform with nearest-site index (Felzenszwalb & Huttenlocher, separable), anisotropy-free (cubic grid)
+function gdEDT(site, nx, ny, nz) { // site: Int32Array(-1 = none, else id) -> {d2 (voxels^2), idx (nearest site cell)}
+  const n = nx * ny * nz, d2 = new Float64Array(n), idx = new Int32Array(n), INF = 1e20;
+  for (let q = 0; q < n; q++) { d2[q] = site[q] >= 0 ? 0 : INF; idx[q] = site[q] >= 0 ? q : -1; }
+  const N = Math.max(nx, ny, nz), f = new Float64Array(N), fi = new Int32Array(N), v = new Int32Array(N), z = new Float64Array(N + 1), out = new Float64Array(N), oi = new Int32Array(N);
+  const pass = (len, get) => { // get(i) -> linear index
+    for (let i = 0; i < len; i++) { const q = get(i); f[i] = d2[q]; fi[i] = idx[q]; }
+    let k = -1;
+    for (let q = 0; q < len; q++) { if (f[q] >= INF) continue;
+      let s = 0;
+      while (k >= 0) { const p = v[k]; s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p); if (s <= z[k]) k--; else break; }
+      if (k < 0) { k = 0; v[0] = q; z[0] = -INF; z[1] = INF; } else { k++; v[k] = q; z[k] = s; z[k + 1] = INF; } }
+    if (k < 0) return;
+    k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; const p = v[k]; out[q] = (q - p) * (q - p) + f[p]; oi[q] = fi[p]; }
+    for (let i = 0; i < len; i++) { const q = get(i); d2[q] = out[i]; idx[q] = oi[i]; }
+  };
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) pass(nx, i => (k * ny + j) * nx + i);
+  for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) pass(ny, j => (k * ny + j) * nx + i);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) pass(nz, k => (k * ny + j) * nx + i);
+  return { d2, idx };
+}
+function gdPointTri(p, a, b, c) { // closest point on triangle (Ericson)
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return a;
+  const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return b;
+  const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return add(a, mul(ab, d1 / (d1 - d3)));
+  const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return c;
+  const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return add(a, mul(ac, d2 / (d2 - d6)));
+  const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return add(b, mul(sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+  const den = 1 / (va + vb + vc); return add(a, add(mul(ab, vb * den), mul(ac, vc * den)));
+}
+// Marching tetrahedra (6 tets per cube, shared diagonal) on field F (<0 = solid). Returns indexed mesh in grid mm.
+function gdPolygonize(F, nx, ny, nz, res, org) {
+  const verts = [], tris = [], ekey = new Map(), nxy = nx * ny;
+  const vid = (a, b) => { const k = a < b ? a * 2147483648 + b : b * 2147483648 + a; let id = ekey.get(k); if (id !== undefined) return id;
+    const fa = F[a], fb = F[b], t = Math.min(0.98, Math.max(0.02, fa / (fa - fb))), pa = [a % nx, ((a / nx) | 0) % ny, (a / nxy) | 0], pb = [b % nx, ((b / nx) | 0) % ny, (b / nxy) | 0];
+    id = verts.length / 3; verts.push(org[0] + (pa[0] + (pb[0] - pa[0]) * t) * res, org[1] + (pa[1] + (pb[1] - pa[1]) * t) * res, org[2] + (pa[2] + (pb[2] - pa[2]) * t) * res); ekey.set(k, id); return id; };
+  const C = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
+  const TET = [[0, 6, 1, 2], [0, 6, 2, 3], [0, 6, 3, 7], [0, 6, 7, 4], [0, 6, 4, 5], [0, 6, 5, 1]];
+  const P = q => [q % nx, ((q / nx) | 0) % ny, (q / nxy) | 0];
+  const emit = (a, b, c, inside) => { // orient so the normal points from solid (F<0) to outside
+    const A = verts.slice(a * 3, a * 3 + 3), B = verts.slice(b * 3, b * 3 + 3), Cc = verts.slice(c * 3, c * 3 + 3), nrm = cross(sub(B, A), sub(Cc, A));
+    const pi = P(inside), ctr = [org[0] + pi[0] * res, org[1] + pi[1] * res, org[2] + pi[2] * res];
+    if (dot(nrm, sub(A, ctr)) < 0) tris.push(a, c, b); else tris.push(a, b, c); };
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const cq = C.map(c => (k + c[2]) * nxy + (j + c[1]) * nx + i + c[0]);
+    let any = 0, all = 0; for (const q of cq) { if (F[q] < 0) any++; } if (!any || any === 8) continue;
+    for (const t of TET) {
+      const v = t.map(x => cq[x]), ins = v.filter(q => F[q] < 0), out = v.filter(q => F[q] >= 0);
+      if (ins.length === 0 || ins.length === 4) continue;
+      if (ins.length === 1) emit(vid(ins[0], out[0]), vid(ins[0], out[1]), vid(ins[0], out[2]), ins[0]);
+      else if (ins.length === 3) emit(vid(out[0], ins[0]), vid(out[0], ins[1]), vid(out[0], ins[2]), ins[0]);
+      else { const a = vid(ins[0], out[0]), b = vid(ins[0], out[1]), c = vid(ins[1], out[1]), d = vid(ins[1], out[0]); emit(a, b, c, ins[0]); emit(a, c, d, ins[0]); }
+    }
+  }
+  return { pos: new Float32Array(verts), idx: new Uint32Array(tris) };
+}
+// watertight / manifold / orientation check of an indexed mesh
+function guideCheck(m) {
+  const E = new Map(), nt = m.idx.length / 3; let bad = 0, open = 0;
+  for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const a = m.idx[t * 3 + e], b = m.idx[t * 3 + (e + 1) % 3], k = a < b ? a + ',' + b : b + ',' + a, s = a < b ? 1 : -1;
+    const r = E.get(k) || [0, 0]; if (s > 0) r[0]++; else r[1]++; E.set(k, r); }
+  for (const [, r] of E) { if (r[0] + r[1] === 1) open++; else if (r[0] !== 1 || r[1] !== 1) bad++; }
+  // components (via triangle adjacency through vertices) and signed volume
+  const par = new Int32Array(m.pos.length / 3).map((_, i) => i), find = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  for (let t = 0; t < nt; t++) { const a = find(m.idx[t * 3]), b = find(m.idx[t * 3 + 1]), c = find(m.idx[t * 3 + 2]); par[b] = a; par[find(c)] = a; }
+  const roots = new Set(); for (let t = 0; t < nt; t++) roots.add(find(m.idx[t * 3]));
+  let vol = 0; for (let t = 0; t < nt; t++) { const p = k => [m.pos[m.idx[t * 3 + k] * 3], m.pos[m.idx[t * 3 + k] * 3 + 1], m.pos[m.idx[t * 3 + k] * 3 + 2]]; vol += dot(p(0), cross(p(1), p(2))) / 6; }
+  const V = m.pos.length / 3, chi = V - E.size + nt;
+  return { triangles: nt, vertices: V, openEdges: open, nonManifoldEdges: bad, watertight: open === 0, manifold: bad === 0 && open === 0, components: roots.size, volumeMm3: vol, euler: chi };
+}
+function buildGuide(opt = {}) {
+  const sc = S.scan, A = S.arch.s; if (!sc || !sc.aligned) throw new Error('Import and align the intraoral scan first');
+  if (!A) throw new Error('Draw or accept the arch first'); if (!S.implants.length) throw new Error('Place at least one implant first');
+  const o = Object.assign({ ext: 10, depth: 5, gap: 0.1, thick: 2.5, res: 0.25, windows: false, supR: 1.5, holeClear: 0.05 }, opt), sl = S.sleeve;
+  const up = S.jaw === 'upper' ? -1 : 1, Wm = scanWorldMesh().pos, nt = Wm.length / 9;
+  const station = p => { const f = archFrameAt(p); return f ? { s: f.k * S.vol.ps, n: (p[0] - A.P[2 * f.k]) * A.N[2 * f.k] + (p[1] - A.P[2 * f.k + 1]) * A.N[2 * f.k + 1] } : null; };
+  const ss = S.implants.map(im => station(im.head).s), s0 = Math.min(...ss) - o.ext, s1 = Math.max(...ss) + o.ext;
+  // scan triangles in the arch range (2 mm extra), and the local top of the teeth per 1 mm station
+  const keep = [], top = new Map();
+  for (let t = 0; t < nt; t++) { const c = [(Wm[t * 9] + Wm[t * 9 + 3] + Wm[t * 9 + 6]) / 3, (Wm[t * 9 + 1] + Wm[t * 9 + 4] + Wm[t * 9 + 7]) / 3, (Wm[t * 9 + 2] + Wm[t * 9 + 5] + Wm[t * 9 + 8]) / 3], st = station(c);
+    if (!st || st.s < s0 - 2 || st.s > s1 + 2 || Math.abs(st.n) > 15) continue; keep.push(t); const b = Math.round(st.s), h = up * c[2]; if (!top.has(b) || top.get(b) < h) top.set(b, h); }
+  if (keep.length < 50) throw new Error('The intraoral scan does not cover the implant region');
+  const topMax = s => { let m = -Infinity; for (let d = -3; d <= 3; d++) { const v = top.get(Math.round(s) + d); if (v != null) m = Math.max(m, v); } return m; };
+  const topAt = s => { let m = -Infinity, w = 0, acc = 0; for (let d = -3; d <= 3; d++) { const v = top.get(Math.round(s) + d); if (v != null) { acc += v; w++; m = Math.max(m, v); } } return w ? acc / w : m; };
+  const kept = keep.filter(t => { let mx = -Infinity; for (let v = 0; v < 3; v++) { const p = [Wm[t * 9 + v * 3], Wm[t * 9 + v * 3 + 1], Wm[t * 9 + v * 3 + 2]]; mx = Math.max(mx, up * p[2]); } const st = station([Wm[t * 9], Wm[t * 9 + 1], Wm[t * 9 + 2]]); return mx >= topAt(st.s) - o.depth - 2; });
+  // grid bounds: kept triangles + sleeves
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], grow = p => { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } };
+  for (const t of kept) for (let v = 0; v < 3; v++) grow([Wm[t * 9 + v * 3], Wm[t * 9 + v * 3 + 1], Wm[t * 9 + v * 3 + 2]]);
+  const sleeves = S.implants.map(im => { const d = implDir(im), tp = add(im.head, mul(d, -sl.offset)); grow(tp); grow(add(tp, mul(d, sl.height))); return { d, top: tp, ro: sl.inner / 2 + sl.wall }; });
+  const pad = o.gap + o.thick + o.supR + 3; let res = o.res; for (let k = 0; k < 3; k++) { lo[k] -= pad; hi[k] += pad; }
+  let dims = [0, 1, 2].map(k => Math.ceil((hi[k] - lo[k]) / res) + 1); while (dims[0] * dims[1] * dims[2] > 9e6) { res *= 1.15; dims = [0, 1, 2].map(k => Math.ceil((hi[k] - lo[k]) / res) + 1); }
+  const [nx, ny, nz] = dims, n = nx * ny * nz, nxy = nx * ny, cell = p => { const i = Math.round((p[0] - lo[0]) / res), j = Math.round((p[1] - lo[1]) / res), k = Math.round((p[2] - lo[2]) / res); return i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz ? -1 : (k * ny + j) * nx + i; };
+  // surface sites: cells touched by kept triangles (sampled at res/2), with their triangle lists
+  const site = new Int32Array(n).fill(-1), siteTris = [];
+  const tv = t => [[Wm[t * 9], Wm[t * 9 + 1], Wm[t * 9 + 2]], [Wm[t * 9 + 3], Wm[t * 9 + 4], Wm[t * 9 + 5]], [Wm[t * 9 + 6], Wm[t * 9 + 7], Wm[t * 9 + 8]]];
+  let upVotes = 0;
+  for (const t of kept) { const [a, b, c] = tv(t), m = Math.max(2, Math.ceil(Math.max(norm(sub(b, a)), norm(sub(c, a)), norm(sub(c, b))) / (res / 2)));
+    const nn = cross(sub(b, a), sub(c, a)); upVotes += Math.sign(up * nn[2]) * norm(nn);
+    for (let u = 0; u <= m; u++) for (let w = 0; w <= m - u; w++) { const p = add(a, add(mul(sub(b, a), u / m), mul(sub(c, a), w / m))), q = cell(p); if (q < 0) continue;
+      if (site[q] < 0) { site[q] = siteTris.length; siteTris.push([t]); } else { const L = siteTris[site[q]]; if (L[L.length - 1] !== t) L.push(t); } } }
+  const flip = upVotes < 0 ? -1 : 1; // scan normals should point away from the teeth (occlusal faces point "up")
+  const { d2, idx } = gdEDT(site, nx, ny, nz);
+  // signed distance (mm): exact to the triangles of the nearest site cell, sign from that triangle's normal
+  const SD = new Float32Array(n), band = o.gap + o.thick + o.supR + 1;
+  for (let q = 0; q < n; q++) {
+    const dv = Math.sqrt(d2[q]) * res; if (idx[q] < 0) { SD[q] = 1e3; continue; }
+    const i = q % nx, j = ((q / nx) | 0) % ny, k = (q / nxy) | 0, p = [lo[0] + i * res, lo[1] + j * res, lo[2] + k * res];
+    let best = Infinity, sg = 1;
+    for (const t of siteTris[site[idx[q]]]) { const [a, b, c] = tv(t), cp = gdPointTri(p, a, b, c), d = norm(sub(p, cp)); if (d < best) { best = d; const nn = cross(sub(b, a), sub(c, a)); sg = flip * dot(sub(p, cp), nn) >= 0 ? 1 : -1; } }
+    SD[q] = sg * (dv > band ? dv : best);
+  }
+  // CSG field (< 0 = guide material)
+  const F = new Float32Array(n), win = [];
+  if (o.windows) for (const s of [s0 + 3, s1 - 3]) { const k0 = clamp(Math.round(s / S.vol.ps), 0, A.n - 1); win.push([A.P[2 * k0], A.P[2 * k0 + 1]]); }
+  for (let q = 0; q < n; q++) {
+    const i = q % nx, j = ((q / nx) | 0) % ny, k = (q / nxy) | 0, p = [lo[0] + i * res, lo[1] + j * res, lo[2] + k * res], st = station(p);
+    // above the highest nearby tooth nothing can be inside the teeth: guards against a wrong sign near holes or cut edges of the scan
+    const ds = st && up * p[2] > topMax(st.s) + 0.25 ? Math.abs(SD[q]) : SD[q];
+    let f = Math.max(o.gap - ds, ds - (o.gap + o.thick)); // shell over the scan
+    const fr = st ? Math.max(s0 - st.s, st.s - s1, (topAt(st.s) - o.depth) - up * p[2], Math.abs(st.n) - 14) : 1e3; f = Math.max(f, fr);
+    for (const s of sleeves) { // sleeve support: solid cylinder around the sleeve, not entering the teeth/gum
+      const v = sub(p, s.top), t = dot(v, s.d), r = norm(sub(v, mul(s.d, t))), fc = Math.max(r - (s.ro + o.supR), -t, t - sl.height);
+      f = Math.min(f, Math.max(fc, o.gap - ds)); }
+    for (const s of sleeves) { const v = sub(p, s.top), r = norm(sub(v, mul(s.d, dot(v, s.d)))); f = Math.max(f, (s.ro + o.holeClear) - r); } // bore for the metal sleeve
+    for (const w of win) f = Math.max(f, 1.5 - Math.hypot(p[0] - w[0], p[1] - w[1])); // inspection windows
+    if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) f = Math.max(f, 0.01); // closed at the grid border
+    F[q] = f === 0 ? 1e-6 : f;
+  }
+  const raw = gdPolygonize(F, nx, ny, nz, res, lo), mesh = gdKeepLargest(raw);
+  return { mesh, check: guideCheck(mesh), dropped: mesh.dropped, res, opts: o, scanTris: kept.length, range: [s0, s1] };
+}
+// keep the largest connected piece (islands come from scan noise); report what was dropped; add vertex normals
+function gdKeepLargest(m) {
+  const nv = m.pos.length / 3, nt = m.idx.length / 3, par = new Int32Array(nv).map((_, i) => i), find = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  for (let t = 0; t < nt; t++) { const a = find(m.idx[t * 3]); par[find(m.idx[t * 3 + 1])] = a; par[find(m.idx[t * 3 + 2])] = a; }
+  const cnt = new Map(); for (let t = 0; t < nt; t++) { const r = find(m.idx[t * 3]); cnt.set(r, (cnt.get(r) || 0) + 1); }
+  let best = -1, bc = 0; for (const [r, c] of cnt) if (c > bc) { bc = c; best = r; }
+  const remap = new Int32Array(nv).fill(-1), pos = [], idx = []; let dropT = 0, dropVol = 0;
+  for (let t = 0; t < nt; t++) { const tri = [m.idx[t * 3], m.idx[t * 3 + 1], m.idx[t * 3 + 2]];
+    if (find(tri[0]) !== best) { dropT++; const p = k => [m.pos[tri[k] * 3], m.pos[tri[k] * 3 + 1], m.pos[tri[k] * 3 + 2]]; dropVol += dot(p(0), cross(p(1), p(2))) / 6; continue; }
+    for (const v of tri) { if (remap[v] < 0) { remap[v] = pos.length / 3; pos.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); } idx.push(remap[v]); } }
+  const P = new Float32Array(pos), I = new Uint32Array(idx), N = new Float32Array(P.length);
+  for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], w = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], n = cross(u, w);
+    for (const v of [a, b, c]) { N[v] += n[0]; N[v + 1] += n[1]; N[v + 2] += n[2]; } }
+  for (let v = 0; v < N.length; v += 3) { const L = Math.hypot(N[v], N[v + 1], N[v + 2]) || 1; N[v] /= L; N[v + 1] /= L; N[v + 2] /= L; }
+  return { pos: P, idx: I, nrm: N, dropped: { pieces: cnt.size - 1, triangles: dropT, volumeMm3: Math.abs(dropVol) } };
+}
+
 const G3 = { gl: null, prog: null, bone: null, boneKey: '', objs: [], objsKey: '', yaw: 0, pitch: 0.25, dist: 0, target: null, pan: [0, 0], alpha: 0.6, level: null, pickMode: null };
 function g3Init() {
   if (G3.gl) return G3.gl;
@@ -2667,7 +2869,7 @@ function g3BuildBone() {
   g3Free(G3.bone); G3.bone = g3Upload(surfaceNets(v, reg, step, lvl)); G3.boneKey = key;
 }
 function g3BuildObjects() {
-  const key = snapshot() + '|' + JSON.stringify(S.sleeve) + '|' + (S.scan ? S.scan.ver : '');
+  const key = snapshot() + '|' + JSON.stringify(S.sleeve) + '|' + (S.scan ? S.scan.ver : '') + '|' + (S.guide ? S.guide.id : '');
   if (key === G3.objsKey) return; G3.objsKey = key;
   for (const o of G3.objs) g3Free(o.buf); G3.objs = [];
   const I = p => p, add3 = (tris, color) => { if (tris.length) G3.objs.push({ buf: g3Upload(trisToMesh(tris)), color }); };
@@ -2676,6 +2878,7 @@ function g3BuildObjects() {
   add3(S.implants.filter(im => im.crown).flatMap(im => crownTris(im, I)), [1, 1, 1, 0.55]);
   add3(S.implants.flatMap(im => sleeveTris(im, I)), [0.75, 0.75, 0.8, 1]);
   if (S.scan) { G3.objs.push({ buf: g3Upload(scanWorldMesh()), color: [1, 0.62, 0.72, 0.85], scan: true }); }
+  if (S.guide) G3.objs.push({ buf: g3Upload(S.guide.mesh), color: [0.55, 0.85, 1, 0.75] });
 }
 function g3Camera(cw, ch) {
   const v = S.vol; if (!G3.target) { const A = S.arch.ctrl; G3.target = A.length > 1 ? [A.reduce((s, p) => s + p[0], 0) / A.length, A.reduce((s, p) => s + p[1], 0) / A.length, S.arch.z ?? v.Z / 2] : [v.X / 2, v.Y / 2, v.Z / 2];

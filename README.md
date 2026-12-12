@@ -85,7 +85,7 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 | **Measuring** | Distance, angle, curved length, density, area and notes |
 | **Implant library** | Osstem TS III, TS IV, SS III, MS and Hiossen ET III / ET IV sizes from the 2025-26 catalogs, with a warning for sizes that aren't sold; any other brand by size |
 | **Intraoral scans** | Import STL/PLY, align with 3+ matching points, refined automatically on the tooth surfaces |
-| **Surgical guides** | Export guide sleeves as STL for guide-design software |
+| **Surgical guides** | Export guide sleeves as STL, or build a draft **full guide**: a shell over the aligned intraoral scan with a sleeve hole on each implant axis and optional inspection windows, exported as a watertight, manifold STL. It must be checked and finished in guide-design software before printing |
 | **Cross-check** | Report worksheet to compare each value with DS Core or other clinic software |
 | **Saving** | Autosaves in the browser; optional live save to a folder (Chrome/Edge) |
 
@@ -109,6 +109,7 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 - **Virtual crown:** in the implant panel, click **Add virtual crown**, drag it into place, then **Aim implant at crown**.
 - **3D:** choose **3D** in the lower-right view. Drag to rotate, <kbd>Shift</kbd>-drag to pan, scroll to zoom.
 - **Intraoral scan:** click **Import intraoral scan**, then **Align (pick points)**. Click a spot on the pink scan, then the same spot on the CBCT, three or more times (cusp tips work well), and click **Finish**. The fit is refined automatically and its error is shown.
+- **Full guide (experimental):** with the arch, the implants and an aligned intraoral scan, open **Guide sleeves**, set your sleeve size, the guide thickness, the gap to the teeth and how far the guide extends, then click **Build guide** (a few seconds). The panel reports the mesh check (watertight, manifold, one piece). **Export guide STL** writes it in CBCT (LPS) coordinates and in the intraoral scan's own coordinates. It is a draft: check its fit, thickness, seating and sleeve size in guide-design software before printing.
 - **Saving:** the plan autosaves in the browser for each scan; <kbd>Ctrl/⌘</kbd>+<kbd>S</kbd> saves right away. **Save to folder** (Chrome/Edge) keeps a `.json` file up to date in a folder you pick.
 </details>
 
@@ -121,6 +122,7 @@ The scripts need [Node.js](https://nodejs.org) 18+. Add `#empty` to the address 
 | **CSV** | Implant table for spreadsheets |
 | **STL** | Implants and nerves in DICOM patient coordinates (LPS, mm); they line up with the scan in 3D Slicer or Blender |
 | **Guide sleeves (`.stl`)** | Sleeve cylinders on each implant axis. Set your guided kit's sleeve size first. Design the guide itself in guide software such as Blue Sky Plan, exocad or the free BDENTAL add-on for Blender. |
+| **Full guide (`.stl`)** | Experimental draft guide: shell over the aligned intraoral scan with sleeve holes, watertight and manifold (checked when built; tested by `tools/test-guide.mjs`). Check and finish it in guide-design software before printing. |
 | **PNG** | Images of each view |
 
 Patient name and ID are left out of exports unless you tick "Include patient name/ID in exports".
@@ -172,7 +174,7 @@ Bug reports and pull requests are welcome in [Issues](https://github.com/mariam-
 - [x] Compressed DICOM, measuring tools, bone check
 - [x] 3D view, intraoral-scan alignment, guide sleeves
 - [ ] Desktop installers
-- [ ] Full surgical-guide design
+- [x] Draft full surgical-guide design (shell + sleeve holes + inspection windows, watertight STL)
 - [x] Assisted arch and nerve detection (classical arch finder; small learned nerve-canal model), validated on held-out public scans
 
 ## License and citation

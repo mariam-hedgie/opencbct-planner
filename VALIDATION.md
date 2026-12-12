@@ -291,3 +291,31 @@ node tools/validate-nerve.mjs make-cache pmc-test Patient_006,Patient_012,...,Pa
 VARIANTS=exact,click1mm,mid,straight node tools/validate-nerve.mjs cache pmc-test all validation/nerve-test.jsonl
 ```
 Each command prints the summary tables used above. Raw per-site and per-canal results are in [`validation/arch-test.jsonl`](validation/arch-test.jsonl) and [`validation/nerve-test.jsonl`](validation/nerve-test.jsonl). No scans are stored in this repository. Delete the caches afterwards.
+
+---
+
+## 8. Draft full surgical guide: mesh checks (2026-12-12)
+
+**What is built.** The guide is a signed distance field to the aligned intraoral scan on a 0.25 mm grid. From it, the app builds:
+- a shell (gap 0.1 mm, thickness 2.5 mm by default) limited to the implant region along the arch
+- a solid support cylinder around each sleeve
+- a bore for the metal sleeve
+- optional inspection windows.
+
+Marching tetrahedra turn the field into triangles, which gives a closed, consistently oriented surface. Every build is checked with these counts: open edges, non-manifold edges, connected pieces, Euler number and signed volume. Loose fragments from scan noise are removed and reported.
+
+**Synthetic test** (`node tools/test-guide.mjs`). The scan is a U-shaped arch of open-bottomed cylindrical "teeth" with one tooth missing. It passed every check:
+- watertight, manifold, one piece, with positive volume
+- the bore is open on the implant axis and just inside the sleeve radius
+- the sleeve support is solid around the bore
+- the shell covers the neighbouring tooth
+- no guide vertex lies inside a tooth: the deepest is 0.01 mm, against a 0.125 mm half grid cell.
+
+The build took 1.5 s.
+
+**On the sample scan in the browser.** The intraoral scan was simulated from the CBCT tooth surface, because no real intraoral scan of that patient exists. The guide was built in 2.6 s: 307,788 triangles, watertight, manifold, one piece (92 loose fragments totalling 1.6 mm³ were removed). Both exported STL files (CBCT LPS coordinates and intraoral-scan coordinates) were read back, their vertices welded by exact position, and checked again: watertight, manifold, one piece, same volume.
+
+**Not shown.**
+- **No real intraoral scan, printed guide or fit test was used.** Fit, seating, rigidity, the sleeve tolerance and the guide's accuracy on a patient are unknown.
+- **Scan quality matters.** A real scan with holes or a jagged border can cause local defects; above the teeth this is guarded against.
+- **It is a draft.** It must be checked and finished in guide-design software, and checked against the plan, before printing.
